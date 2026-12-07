@@ -17,8 +17,9 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--felt);color:#fff;
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overscroll-behavior:none}
-#app{height:100dvh;display:flex;flex-direction:column;
-  padding:max(calc(env(safe-area-inset-top) + 20px), 34px) 10px calc(env(safe-area-inset-bottom) + 8px);overflow:hidden}
+/* Höhe = sichtbare Fensterhöhe (wird per Skript gesetzt, Rückfall 100dvh); Ränder passen sich der Notch an */
+#app{height:var(--app-h,100dvh);display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 12px) 10px calc(env(safe-area-inset-bottom) + 6px);overflow:hidden}
 button{font:inherit;color:inherit}
 input{font:inherit}
 
@@ -1061,6 +1062,9 @@ class App {
 
 /* ---------- Start ---------- */
 const store = USE_FIREBASE ? new FirebaseStore(FIREBASE_CONFIG) : new LocalStore();
+// Sichtbare Höhe merken (iOS: 100dvh stimmt im Vollbildmodus nicht immer)
+const fitHeight = () => document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
+fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', fitHeight);
 new App(store).boot();
 </script>
 </body>
