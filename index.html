@@ -70,22 +70,34 @@ h1{margin:6px 0 0;font-size:34px;text-align:center}
 .actions .lbl{font-size:13px;opacity:.8;margin-bottom:5px;text-align:center}
 .nums{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .nums button{min-width:44px;height:44px;border-radius:10px;border:1px solid #ffffff50;background:#ffffff20;font-size:18px;font-weight:700}
-.suits button{flex:1;height:48px;border-radius:10px;border:2px solid currentColor;background:#fffdf6;font-size:26px;font-weight:700}
+.suits button{flex:1;height:52px;border-radius:10px;border:2px solid #fffdf6;color:#fff;font-size:15px;font-weight:700}
+.suits button.R{background:var(--R)}.suits button.Y{background:var(--Y)}.suits button.G{background:var(--G)}.suits button.B{background:var(--B)}
 .suits{display:flex;gap:8px}
 .hand{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;padding-top:16px}
 .banner{background:#b3261e;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between}
 
 /* ---------- Karten ---------- */
-.card{width:var(--cw,52px);aspect-ratio:2/3;background:var(--paper);border-radius:8px;border:2px solid var(--c);
-  color:var(--c);position:relative;display:flex;align-items:center;justify-content:center;font-weight:800;
+.card{width:var(--cw,52px);aspect-ratio:2/3;border-radius:9px;border:2px solid #fffdf6;
+  background:linear-gradient(160deg,var(--c1),var(--c2));color:#fff;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;
   box-shadow:0 2px 4px #0007;user-select:none;flex:0 0 auto;transition:transform .12s}
-.card .v{position:absolute;top:2px;left:4px;font-size:calc(var(--cw,52px)*.3);line-height:1}
-.card .g{font-size:calc(var(--cw,52px)*.52);line-height:1}
-.card.R{--c:var(--R)} .card.Y{--c:var(--Y)} .card.G{--c:var(--G)} .card.B{--c:var(--B)}
-.card.Z{--c:var(--Z);background:#f1e6ff} .card.N{--c:#666;background:#e9e9e9}
+.card::before{content:"";position:absolute;inset:3px;border:1px solid #ffffff70;border-radius:6px}
+.card .v,.card .v2{position:absolute;font-size:calc(var(--cw,52px)*.26);line-height:1;text-shadow:0 1px 2px #0006}
+.card .v{top:4px;left:5px}
+.card .v2{bottom:4px;right:5px;transform:rotate(180deg)}
+.card .n{font-size:calc(var(--cw,52px)*.58);line-height:1;text-shadow:0 2px 3px #0008}
+.card .g{font-size:max(7px,calc(var(--cw,52px)*.2));line-height:1;margin-top:3px;text-transform:uppercase;letter-spacing:.5px}
+.card.R{--c1:#ea5148;--c2:#a31f1b} .card.Y{--c1:#f6c93a;--c2:#c28600}
+.card.G{--c1:#4cbc6a;--c2:#1c7436} .card.B{--c1:#5592f0;--c2:#1d4aa3}
+.card.Z{--c1:#9b5be0;--c2:#3f1d78} .card.N{--c1:#c3c6ce;--c2:#6a6f7d}
+.card.Z .n,.card.N .n{font-size:calc(var(--cw,52px)*.62)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:4px;border:1px solid #fff}
+.sw.R{background:var(--R)}.sw.Y{background:var(--Y)}.sw.G{background:var(--G)}.sw.B{background:var(--B)}
 .card.dim{opacity:.35}
 .card.sel{transform:translateY(-14px);box-shadow:0 8px 12px #000a}
 .card.mini{--cw:30px;border-width:1.5px;border-radius:5px}
+.card.mini.Z .g,.card.mini.N .g{display:none}
+.card.Z .g{text-transform:none;letter-spacing:0;font-size:max(6px,calc(var(--cw,52px)*.16))}
 .tg.R{color:#ff7b7b}.tg.Y{color:#ffd24d}.tg.G{color:#6fd78a}.tg.B{color:#7fb0ff}
 
 /* ---------- Overlays ---------- */
@@ -120,10 +132,10 @@ td small{display:block;opacity:.6;font-size:11px}
 /* ---------- Konstanten ---------- */
 const SUITS = ['R', 'Y', 'G', 'B'];                       // Rot, Gelb, Grün, Blau
 const SUIT_INFO = {
-  R: { name: 'Rot',  glyph: '♥' },
-  Y: { name: 'Gelb', glyph: '♦' },
-  G: { name: 'Grün', glyph: '♣' },
-  B: { name: 'Blau', glyph: '♠' }
+  R: { name: 'Rot',  glyph: '🔥' },
+  Y: { name: 'Gelb', glyph: '⭐' },
+  G: { name: 'Grün', glyph: '🌿' },
+  B: { name: 'Blau', glyph: '💧' }
 };
 const LEVELS = { easy: 'Leicht', medium: 'Mittel', hard: 'Schwer' };
 const PLAYER_COLORS = ['#ef6f6f', '#64b5f6', '#81c784', '#ffb74d', '#ba68c8', '#4dd0e1'];
@@ -829,11 +841,16 @@ class App {
       </div>`;
   }
 
+  // Wizard-Karte: Farbkarte mit großer Zahl, Zauberer und Narr mit Figur
   cardHtml(code, extra = '') {
     const suit = Card.suit(code);
-    if (suit) return `<div class="card ${suit} ${extra}" data-act="card" data-val="${code}"><span class="v">${Card.value(code)}</span><span class="g">${SUIT_INFO[suit].glyph}</span></div>`;
-    if (Card.isWizard(code)) return `<div class="card Z ${extra}" data-act="card" data-val="${code}"><span class="v">Z</span><span class="g">🧙</span></div>`;
-    return `<div class="card N ${extra}" data-act="card" data-val="${code}"><span class="v">N</span><span class="g">🃏</span></div>`;
+    const open = `<div class="card ${suit || code[0]} ${extra}" data-act="card" data-val="${code}">`;
+    if (suit) {
+      const v = Card.value(code);
+      return `${open}<span class="v">${v}</span><span class="n">${v}</span><span class="g">${SUIT_INFO[suit].glyph}</span><span class="v2">${v}</span></div>`;
+    }
+    if (Card.isWizard(code)) return `${open}<span class="v">Z</span><span class="n">🧙</span><span class="g">Zauberer</span><span class="v2">Z</span></div>`;
+    return `${open}<span class="v">N</span><span class="n">🤡</span><span class="g">Narr</span><span class="v2">N</span></div>`;
   }
   // Karte ohne Klickfunktion (Tisch, Trumpfkarte)
   staticCard(code, extra = '') { return this.cardHtml(code, extra).replace(' data-act="card"', ''); }
@@ -856,18 +873,21 @@ class App {
     const inGame = Engine.idx(s, me) >= 0;
     const hand = inGame ? Deck.sortHand(s.hands[me] || []) : [];
     const legal = myTurn && s.phase === 'playing' ? Rules.legalCards(hand, s.trick) : null;
-    const cw = hand.length <= 6 ? 58 : hand.length <= 10 ? 50 : hand.length <= 14 ? 44 : 38;
+    // Kartenbreite: bis 7 Karten eine Reihe, darüber zwei Reihen; passt sich der Bildschirmbreite an
+    const avail = Math.min(window.innerWidth, 460) - 20;
+    const handCols = Math.max(1, hand.length <= 7 ? hand.length : Math.ceil(hand.length / 2));
+    const cw = Math.max(32, Math.min(58, Math.floor((avail - (handCols - 1) * 4) / handCols)));
 
     // Trumpf-Anzeige
     const trumpTxt = s.phase === 'trumpChoice' ? 'wird gewählt …'
-      : s.trump ? `<span class="tg ${s.trump}">${SUIT_INFO[s.trump].glyph}</span> ${SUIT_INFO[s.trump].name}` : 'Kein Trumpf';
+      : s.trump ? `<span class="sw ${s.trump}"></span>${SUIT_INFO[s.trump].name}` : 'Kein Trumpf';
     const trumpHtml = `<div class="trump">${s.trumpCard ? this.staticCard(s.trumpCard, 'mini') : ''}<div><small>Trumpf</small><div>${trumpTxt}</div></div></div>`;
 
     // Spielerleiste
     const cols = n <= 4 ? n : 3;
     const players = s.players.map((p, i) => `
       <div class="pl ${s.turn === i && ['trumpChoice', 'bidding', 'playing'].includes(s.phase) ? 'turn' : ''}" style="--pc:${p.color}">
-        <div class="pn">${i === s.dealer ? '🃏 ' : ''}${esc(p.name)}${p.bot ? ' 🤖' : ''}</div>
+        <div class="pn">${i === s.dealer ? '🎲 ' : ''}${esc(p.name)}${p.bot ? ' 🤖' : ''}</div>
         <div class="ps">Ansage ${s.bids[p.id] == null ? '–' : s.bids[p.id]} · Stiche ${s.tricksWon[p.id]}</div>
         <div class="ps">${totals[p.id]} Punkte</div></div>`).join('');
 
@@ -880,7 +900,7 @@ class App {
     // Aktionsbereich
     let actions = '';
     if (myTurn && s.phase === 'trumpChoice') {
-      actions = `<div class="suits">${SUITS.map(x => `<button style="color:var(--${x})" data-act="trump" data-val="${x}">${SUIT_INFO[x].glyph}</button>`).join('')}</div>`;
+      actions = `<div class="suits">${SUITS.map(x => `<button class="${x}" data-act="trump" data-val="${x}">${SUIT_INFO[x].glyph}<br>${SUIT_INFO[x].name}</button>`).join('')}</div>`;
     } else if (myTurn && s.phase === 'bidding') {
       actions = `<div class="lbl">Deine Ansage (Stiche)</div><div class="nums">${Array.from({ length: s.round + 1 }, (_, i) => `<button data-act="bid" data-val="${i}">${i}</button>`).join('')}</div>`;
     } else if (s.phase === 'trickEnd' && inGame) {
@@ -915,7 +935,7 @@ class App {
       const isHost = s.hostId === this.me;
       return `<div class="overlay"><div class="panel"><h2>Menü</h2>
         <p class="hint">Beitrittscode: <b style="color:var(--gold);letter-spacing:3px">${esc(s.code)}</b> · Computer: ${LEVELS[s.settings.level]}<br>
-        🃏 = Geber · Ansage = angesagte Stiche · Stiche = bisher gewonnen</p>
+        🎲 = Geber · Ansage = angesagte Stiche · Stiche = bisher gewonnen</p>
         <button class="btn" data-act="board">Punktetafel</button>
         <button class="btn" data-act="share">Code teilen</button>
         ${isHost ? '' : '<button class="btn" data-act="takeover">Host übernehmen (Computerzüge steuern)</button>'}
