@@ -518,12 +518,12 @@ class HardAi extends MediumAi {
    diesem Gerät, ohne Mehrspieler).
    --------------------------------------------------------------------- */
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyD9D6AcwsmIpu703WupCsIVnRF9L7y2QgQ",
-  authDomain: "haushaltsapp-69068.firebaseapp.com",
-  projectId: "haushaltsapp-69068",
-  storageBucket: "haushaltsapp-69068.firebasestorage.app",
-  messagingSenderId: "872995680639",
-  appId: "1:872995680639:web:2a33259886850bbc72aa4a"
+  apiKey: "AIzaSyD9TxuIc5MH_uCiDbFJPOKAFd8X-94fJis",
+  authDomain: "games-9132a.firebaseapp.com",
+  projectId: "games-9132a",
+  storageBucket: "games-9132a.firebasestorage.app",
+  messagingSenderId: "228369879520",
+  appId: "1:228369879520:web:a086494f28510315ff9b85"
 };
 const COLLECTION = 'wizard_games';                          // Firestore-Sammlung für die Spiele
 const USE_FIREBASE = !FIREBASE_CONFIG.apiKey.startsWith('DEIN');
@@ -563,9 +563,14 @@ class FirebaseStore extends GameStore {
       const auth = authM.getAuth(app);
       this.uid = (await authM.signInAnonymously(auth)).user.uid;
     } catch (e) {
-      console.warn('Anonyme Anmeldung fehlgeschlagen, nutze lokale ID', e);
-      this.uid = localStorage.getItem('wizard.localid') || ('u' + Math.random().toString(36).slice(2, 12));
-      localStorage.setItem('wizard.localid', this.uid);
+      // Kein stiller Ersatz: ohne Anmeldung lehnen die Firestore-Regeln alles ab
+      const hints = {
+        'auth/operation-not-allowed': 'Anonyme Anmeldung ist in Firebase nicht aktiviert (Authentication → Anmeldemethode → Anonym).',
+        'auth/configuration-not-found': 'Authentication ist im Firebase-Projekt noch nicht eingerichtet (Authentication öffnen und „Jetzt starten“ wählen).',
+        'auth/invalid-api-key': 'Der apiKey in FIREBASE_CONFIG ist ungültig.',
+        'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Der apiKey in FIREBASE_CONFIG ist ungültig.'
+      };
+      throw new Error('Anmeldung fehlgeschlagen: ' + (hints[e.code] || e.code || e.message));
     }
     return this.uid;
   }
@@ -574,7 +579,10 @@ class FirebaseStore extends GameStore {
     if (e && e.code === 'permission-denied') return 'Keine Berechtigung – bitte Firestore-Regeln prüfen (siehe Anleitung).';
     return e && e.message ? e.message : 'Verbindungsfehler';
   }
-  async exists(code) { return (await this.fs.getDoc(this.ref(code))).exists(); }
+  async exists(code) {
+    try { return (await this.fs.getDoc(this.ref(code))).exists(); }
+    catch (e) { throw new Error(this.friendly(e)); }
+  }
   async save(code, state) {
     try { await this.fs.setDoc(this.ref(code), clean(state)); } catch (e) { throw new Error(this.friendly(e)); }
   }
