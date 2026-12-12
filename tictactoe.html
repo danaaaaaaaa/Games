@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tic Tac Toe">
+<meta name="theme-color" content="#1b2a3a">
+<title>Tic Tac Toe</title>
+<style>
+:root{--bg:#1b2a3a;--bg2:#27405a;--gold:#f4c542;--X:#ff8a65;--O:#64b5f6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:#fff;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overscroll-behavior:none}
+/* Höhe = sichtbare Fensterhöhe (wird per Skript gesetzt, Rückfall 100dvh); Ränder passen sich der Notch an */
+#app{height:var(--app-h,100dvh);display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 8px);overflow:hidden}
+button{font:inherit;color:inherit}
+input{font:inherit}
+
+/* ---------- Allgemeine Bausteine ---------- */
+.btn{display:block;width:100%;padding:13px;border-radius:12px;border:1px solid #ffffff40;
+  background:#ffffff18;font-weight:600;font-size:16px}
+.btn.primary{background:var(--gold);color:#222;border-color:var(--gold)}
+.btn.small{display:inline-block;width:auto;padding:8px 14px;font-size:14px}
+input.field{width:100%;padding:13px;border-radius:12px;border:1px solid #ffffff40;
+  background:#00000030;color:#fff;font-size:17px;margin:6px 0 12px}
+.hint{opacity:.65;font-size:13px;line-height:1.4}
+.or{text-align:center;opacity:.6;margin:12px 0}
+h1{margin:6px 0 0;font-size:34px;text-align:center}
+.sub{text-align:center;opacity:.7;margin:4px 0 22px}
+.back{display:inline-block;color:#fff;opacity:.7;text-decoration:none;font-size:14px;margin-bottom:4px}
+.home,.lobby{max-width:460px;width:100%;margin:0 auto;overflow-y:auto}
+
+/* ---------- Lobby ---------- */
+.codebox{background:#00000030;border-radius:14px;padding:14px;text-align:center;margin:8px 0 14px}
+.codebox .code{display:block;font-size:40px;letter-spacing:8px;margin:4px 0 8px;color:var(--gold)}
+.plist{list-style:none;padding:0;margin:6px 0 14px}
+.plist li{display:flex;align-items:center;gap:10px;background:#ffffff12;border-radius:10px;padding:10px 12px;margin-bottom:6px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--pc,#fff)}
+.setting{margin:12px 0 4px;font-size:14px;opacity:.8}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:11px 0;border-radius:10px;border:1px solid #ffffff40;background:#ffffff10;font-weight:600;font-size:15px}
+.seg button.on{background:var(--gold);color:#222;border-color:var(--gold)}
+.seg.off{opacity:.55;pointer-events:none}
+
+/* ---------- Spiel ---------- */
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top .round{font-weight:700;font-size:15px}
+.iconbtn{width:42px;height:42px;border-radius:12px;border:1px solid #ffffff40;background:#ffffff18;font-size:20px}
+.score{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;margin:10px 0;align-items:stretch}
+.pl{background:#00000030;border-radius:12px;padding:8px 10px;border:2px solid transparent;min-width:0}
+.pl.turn{border-color:var(--gold);background:#f4c54226}
+.pl .pn{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.pl .pn svg{width:18px;height:18px;flex:0 0 18px}
+.pl .ps{font-size:22px;font-weight:800;margin-top:2px}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;opacity:.75;padding:0 4px}
+.mid b{font-size:18px}
+.status{text-align:center;min-height:22px;font-size:16px;color:var(--gold);margin:4px 0 8px}
+.boardwrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(100%,calc(var(--app-h,100dvh) - 330px),420px);aspect-ratio:1}
+.cell{border-radius:16px;border:2px solid #ffffff30;background:linear-gradient(160deg,var(--bg2),#162533);display:flex;
+  align-items:center;justify-content:center;padding:14%;box-shadow:0 2px 6px #0006}
+.cell svg{width:100%;height:100%;overflow:visible}
+.cell.win{border-color:var(--gold);background:#f4c54233;box-shadow:0 0 14px #f4c54288}
+.cell.can{border-color:#ffffff55}
+.actions{margin:10px 0 4px}
+.banner{background:#b3261e;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+
+/* ---------- Overlays ---------- */
+.overlay{position:fixed;inset:0;background:#000000b8;display:flex;align-items:center;justify-content:center;
+  padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 14px);z-index:10}
+.panel{background:#162a40;border:1px solid #ffffff30;border-radius:16px;padding:16px;width:100%;max-width:480px;max-height:100%;overflow:auto}
+.panel h2{margin:0 0 10px;font-size:20px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 4px;text-align:center;border-bottom:1px solid #ffffff20}
+th:first-child,td:first-child{text-align:left}
+.first td{color:var(--gold);font-weight:700}
+.panel .btn{margin-top:10px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);
+  background:#000000d0;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;
+  transition:opacity .2s;z-index:20;max-width:90%;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<div id="rank"></div>
+
+<!-- =====================================================================
+     TEIL 1: SPIELLOGIK (ohne Oberfläche und ohne Firebase)
+     Klassen: TttRules, TttRanking, TttEngine, TttAi (Easy/Medium/Hard)
+     ===================================================================== -->
+<script>
+"use strict";
+
+/* ---------- Konstanten ---------- */
+const LEVELS = { easy: 'Leicht', medium: 'Mittel', hard: 'Schwer' };
+const PLAYER_COLORS = ['#ff8a65', '#64b5f6'];                 // X = orange, O = blau
+const BEST_OF = [1, 3, 5];                                     // Anzahl Partien je Spiel
+const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+
+/* ---------- Spielregeln (reine Hilfsfunktionen) ----------
+   Das Brett ist ein Array mit 9 Feldern (0-8, zeilenweise): '' = leer, sonst 'X' oder 'O'. */
+class TttRules {
+  // Gewinner des Bretts: { mark, line } oder null
+  static winner(b) {
+    for (const l of LINES) if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[0]] === b[l[2]]) return { mark: b[l[0]], line: l };
+    return null;
+  }
+  static empties(b) { return b.map((c, i) => c ? -1 : i).filter(i => i >= 0); }
+  static full(b)    { return b.every(c => c); }
+}
+
+/* ---------- Bestenliste ----------
+   Beendete Spiele werden als Einträge gespeichert (neueste zuerst). Die Rangliste wird daraus berechnet:
+   nur Menschen, Zuordnung über den Namen. */
+class TttRanking {
+  static get MAX() { return 500; }
+  static entryFrom(s) {
+    const players = s.players.map(p => ({ name: p.name, bot: !!p.bot, wins: s.scores[p.id] }));
+    return { id: `${s.code}-${s.startedAt || s.createdAt}`, date: Date.now(), bestOf: s.settings.bestOf, level: s.settings.level,
+             draws: s.draws, players };
+  }
+  static add(list, entry) {
+    if (list.some(e => e.id === entry.id)) return false;
+    list.unshift(entry);
+    if (list.length > TttRanking.MAX) list.length = TttRanking.MAX;
+    return true;
+  }
+  // Rangliste: Siege, dann Remis, dann wenigste Niederlagen (je Spiel = komplette Serie)
+  static table(list) {
+    const rows = {};
+    list.forEach(e => {
+      e.players.filter(p => !p.bot).forEach(p => {
+        const other = e.players.find(q => q !== p), r = rows[p.name.toLowerCase()] =
+          rows[p.name.toLowerCase()] || { name: p.name, games: 0, wins: 0, draws: 0, losses: 0 };
+        r.games++;
+        if (p.wins > other.wins) r.wins++; else if (p.wins === other.wins) r.draws++; else r.losses++;
+      });
+    });
+    return Object.values(rows).sort((a, b) => b.wins - a.wins || b.draws - a.draws || a.losses - b.losses);
+  }
+}
+
+/* ---------- Spiel-Engine ----------
+   Alle Methoden verändern das übergebene State-Objekt `s` direkt und werfen bei ungültigen Aktionen
+   einen Error. Der State ist rein JSON-fähig (für Firestore).
+   Phasen: lobby -> playing -> gameEnd -> (playing ...) -> finished */
+class TttEngine {
+  static create(code, hostId, hostName) {
+    return {
+      code, seq: 0, phase: 'lobby', hostId, createdAt: Date.now(), updatedAt: Date.now(),
+      settings: { level: 'medium', bestOf: 1 },
+      players: [{ id: hostId, name: hostName, bot: false, color: PLAYER_COLORS[0] }],
+      msg: ''
+    };
+  }
+  static touch(s)     { s.seq = (s.seq || 0) + 1; s.updatedAt = Date.now(); }
+  static idx(s, pid)  { return s.players.findIndex(p => p.id === pid); }
+  static name(s, pid) { const p = s.players.find(p => p.id === pid); return p ? p.name : '?'; }
+
+  /* ----- Lobby ----- */
+  // Beitritt. Gleicher Name = gleiche Person (Wiedereintritt, auch mit neuem Gerät).
+  static join(s, id, name) {
+    if (s.players.some(p => p.id === id)) return false;
+    const same = s.players.find(p => !p.bot && p.name.toLowerCase() === name.toLowerCase());
+    if (same) { TttEngine.renameId(s, same.id, id); return; }
+    if (s.phase !== 'lobby') throw new Error('Das Spiel läuft bereits. Zum Wiedereintritt denselben Namen wie vorher verwenden.');
+    if (s.players.filter(p => !p.bot).length >= 2) throw new Error('Das Spiel ist voll (2 Personen).');
+    s.players.push({ id, name, bot: false, color: PLAYER_COLORS[1] });
+  }
+  static leave(s, id) {
+    if (s.phase !== 'lobby') return false;
+    s.players = s.players.filter(p => p.id !== id);
+    if (s.hostId === id && s.players.length) s.hostId = s.players[0].id;
+  }
+  static setSetting(s, pid, key, val) {
+    if (s.phase !== 'lobby') throw new Error('Einstellungen nur in der Lobby.');
+    if (pid !== s.hostId) throw new Error('Nur der Host kann das ändern.');
+    if (key === 'level' && LEVELS[val]) s.settings.level = val;
+    else if (key === 'bestOf' && BEST_OF.includes(val)) s.settings.bestOf = val;
+    else throw new Error('Ungültige Einstellung.');
+  }
+  // Start: ist nur ein Mensch da, übernimmt der Computer den zweiten Platz. X sitzt auf Platz 0.
+  static start(s, pid) {
+    if (s.phase !== 'lobby') throw new Error('Das Spiel läuft schon.');
+    if (pid !== s.hostId) throw new Error('Nur der Host kann starten.');
+    const humans = s.players.filter(p => !p.bot);
+    if (humans.length === 1) humans.push({ id: 'bot1', name: 'Computer', bot: true });
+    s.players = humans.sort(() => Math.random() - 0.5);
+    s.players.forEach((p, i) => { p.mark = i === 0 ? 'X' : 'O'; p.color = PLAYER_COLORS[i]; });
+    s.scores = {}; s.players.forEach(p => { s.scores[p.id] = 0; });
+    s.draws = 0; s.history = []; s.gameNo = 1; s.startedAt = Date.now();
+    TttEngine.newGame(s);
+  }
+  static backToLobby(s, pid) {
+    if (pid !== s.hostId) throw new Error('Nur der Host kann das.');
+    s.players = s.players.filter(p => !p.bot);
+    for (const k of ['board', 'turn', 'scores', 'draws', 'history', 'gameNo', 'winLine', 'startedAt']) delete s[k];
+    s.players.forEach(p => { delete p.mark; });
+    s.phase = 'lobby'; s.msg = '';
+  }
+  // Spieler-ID ersetzen (Wiedereintritt mit neuer ID)
+  static renameId(s, oldId, newId) {
+    s.players.forEach(p => { if (p.id === oldId) p.id = newId; });
+    if (s.scores && oldId in s.scores) { s.scores[newId] = s.scores[oldId]; delete s.scores[oldId]; }
+    (s.history || []).forEach(h => { if (h.w === oldId) h.w = newId; });
+    if (s.hostId === oldId) s.hostId = newId;
+  }
+
+  /* ----- Partie ----- */
+  // Neue Partie: leeres Brett, Anfänger wechselt jede Partie (Partie 1: X)
+  static newGame(s) {
+    s.board = Array(9).fill('');
+    s.turn = (s.gameNo - 1) % 2;
+    s.winLine = null; s.phase = 'playing';
+    s.msg = '';
+  }
+  // Feld belegen (cell = 0-8)
+  static move(s, pid, cell) {
+    if (s.phase !== 'playing') throw new Error('Das geht gerade nicht.');
+    if (s.players[s.turn].id !== pid) throw new Error('Du bist nicht am Zug.');
+    if (!Number.isInteger(cell) || cell < 0 || cell > 8 || s.board[cell]) throw new Error('Dieses Feld ist nicht frei.');
+    s.board[cell] = s.players[s.turn].mark;
+    const w = TttRules.winner(s.board);
+    if (w) {
+      s.scores[pid]++; s.winLine = w.line; s.history.push({ w: pid });
+      s.phase = 'gameEnd'; s.msg = TttEngine.name(s, pid) + ' gewinnt die Partie';
+    } else if (TttRules.full(s.board)) {
+      s.draws++; s.history.push({ w: null });
+      s.phase = 'gameEnd'; s.msg = 'Unentschieden';
+    } else s.turn = 1 - s.turn;
+  }
+  // Ist das Spiel (die Serie) entschieden?
+  static isOver(s) {
+    const need = Math.ceil(s.settings.bestOf / 2);
+    return Math.max(...Object.values(s.scores)) >= need || s.history.length >= s.settings.bestOf;
+  }
+  // Gewinner der Serie (Spieler-ID) oder null bei Gleichstand
+  static matchWinner(s) {
+    const [a, b] = s.players;
+    return s.scores[a.id] === s.scores[b.id] ? null : (s.scores[a.id] > s.scores[b.id] ? a.id : b.id);
+  }
+  static nextGame(s) {
+    if (s.phase !== 'gameEnd') throw new Error('Das geht gerade nicht.');
+    if (TttEngine.isOver(s)) { s.phase = 'finished'; return; }
+    s.gameNo++;
+    TttEngine.newGame(s);
+  }
+
+  /* ----- Computerspieler ----- */
+  static botMove(s) {
+    const p = s.players[s.turn];
+    if (s.phase !== 'playing' || !p || !p.bot) throw new Error('Kein Computerspieler am Zug.');
+    const other = s.players[1 - s.turn];
+    const cell = TttAi.create(s.settings.level).choose(s.board.slice(), p.mark, other.mark);
+    TttEngine.move(s, p.id, cell);
+  }
+}
+
+/* ---------- Computergegner ---------- */
+class TttAi {
+  static create(level) { return level === 'easy' ? new EasyTttAi() : level === 'hard' ? new HardTttAi() : new MediumTttAi(); }
+  static pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  // Feld, mit dem `mark` sofort gewinnen würde (oder -1)
+  static winningCell(b, mark) {
+    for (const i of TttRules.empties(b)) {
+      b[i] = mark; const w = TttRules.winner(b); b[i] = '';
+      if (w) return i;
+    }
+    return -1;
+  }
+  choose(b, me, opp) { return TttAi.pick(TttRules.empties(b)); }
+}
+
+/* Leicht: zieht zufällig */
+class EasyTttAi extends TttAi {}
+
+/* Mittel: gewinnt, wenn möglich, blockt den Gegner, nimmt gern die Mitte und Ecken – macht aber gelegentlich Fehler */
+class MediumTttAi extends TttAi {
+  choose(b, me, opp) {
+    if (Math.random() < 0.25) return super.choose(b, me, opp);          // Fehler: Zufallszug
+    let c = TttAi.winningCell(b, me);
+    if (c < 0) c = TttAi.winningCell(b, opp);
+    if (c >= 0) return c;
+    if (!b[4]) return 4;
+    const corners = [0, 2, 6, 8].filter(i => !b[i]);
+    return corners.length ? TttAi.pick(corners) : super.choose(b, me, opp);
+  }
+}
+
+/* Schwer: spielt perfekt (Minimax) – verliert nie, bei bestem Spiel des Gegners gibt es ein Remis */
+class HardTttAi extends TttAi {
+  choose(b, me, opp) {
+    const memo = new Map();
+    // Wert des Bretts aus Sicht von `me`; schnellere Siege und spätere Niederlagen sind besser
+    const value = (board, turn) => {
+      const w = TttRules.winner(board);
+      if (w) return (w.mark === me ? 1 : -1) * (1 + TttRules.empties(board).length);
+      const free = TttRules.empties(board);
+      if (!free.length) return 0;
+      const key = board.join('|') + turn;
+      if (memo.has(key)) return memo.get(key);
+      const next = turn === me ? opp : me;
+      const vals = free.map(i => { board[i] = turn; const v = value(board, next); board[i] = ''; return v; });
+      const r = turn === me ? Math.max(...vals) : Math.min(...vals);
+      memo.set(key, r);
+      return r;
+    };
+    const free = TttRules.empties(b);
+    const scored = free.map(i => { b[i] = me; const v = value(b, opp); b[i] = ''; return { i, v }; });
+    const best = Math.max(...scored.map(x => x.v));
+    return TttAi.pick(scored.filter(x => x.v === best).map(x => x.i));   // mehrere gleich gute Züge: zufällig
+  }
+}
+</script>
+
+<!-- =====================================================================
+     TEIL 2: SPEICHER (Firebase / lokaler Testmodus) UND OBERFLÄCHE
+     ===================================================================== -->
+<script type="module">
+/* ---------------------------------------------------------------------
+   FIREBASE-KONFIGURATION (dasselbe Projekt wie bei Wizard und Uno).
+   Solange apiKey mit "DEIN" beginnt, läuft die App im Testmodus (nur auf diesem Gerät).
+   --------------------------------------------------------------------- */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD9TxuIc5MH_uCiDbFJPOKAFd8X-94fJis",
+  authDomain: "games-9132a.firebaseapp.com",
+  projectId: "games-9132a",
+  storageBucket: "games-9132a.firebasestorage.app",
+  messagingSenderId: "228369879520",
+  appId: "1:228369879520:web:a086494f28510315ff9b85"
+};
+/* Gleiche Firestore-Sammlung wie Wizard und Uno, damit die vorhandene Regel genügt (keine Änderung in Firebase nötig).
+   Spiele liegen unter "ttt-CODE", die Bestenliste unter "_bestenliste_ttt". */
+const COLLECTION = 'wizard_games';
+const DOC_PREFIX = 'ttt-';
+const RANK_DOC = '_bestenliste_ttt';
+const USE_FIREBASE = !FIREBASE_CONFIG.apiKey.startsWith('DEIN');
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clean = o => JSON.parse(JSON.stringify(o));           // entfernt undefined (Firestore mag das nicht)
+
+/* ---------- Spielzeichen (eigene SVG-Motive) ---------- */
+class Mark {
+  static svg(mark) {
+    if (mark === 'X') return '<svg viewBox="0 0 24 24" fill="none" stroke="var(--X)" stroke-width="3.2" stroke-linecap="round"><path d="M4 4 20 20M20 4 4 20"/></svg>';
+    if (mark === 'O') return '<svg viewBox="0 0 24 24" fill="none" stroke="var(--O)" stroke-width="3.2"><circle cx="12" cy="12" r="8"/></svg>';
+    return '';
+  }
+}
+
+/* ---------- Speicher-Basisklasse ----------
+   Schnittstelle: init(), create(hostId, name), act(code, fn), subscribe(code, cb), peek(code),
+   loadResults(), recordResult(entry). act führt fn(state) atomar aus; gibt fn false zurück, wird nichts gespeichert. */
+class GameStore {
+  static newCode() {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';        // ohne verwechselbare Zeichen
+    return Array.from({ length: 5 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
+  }
+  async create(hostId, name) {
+    for (let i = 0; i < 10; i++) {
+      const code = GameStore.newCode();
+      if (!(await this.exists(code))) { await this.save(code, TttEngine.create(code, hostId, name)); return code; }
+    }
+    throw new Error('Konnte keinen freien Code erzeugen.');
+  }
+}
+
+/* ---------- Firebase (Mehrspieler) ---------- */
+class FirebaseStore extends GameStore {
+  constructor(cfg) { super(); this.cfg = cfg; }
+  async init() {
+    const [appM, fsM, authM] = await Promise.all([
+      import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js'), import(SDK + 'firebase-auth.js')
+    ]);
+    this.fs = fsM;
+    const app = appM.initializeApp(this.cfg);
+    this.db = fsM.getFirestore(app);
+    try {                                                   // anonyme Anmeldung -> stabile Nutzer-ID
+      const auth = authM.getAuth(app);
+      this.uid = (await authM.signInAnonymously(auth)).user.uid;
+    } catch (e) {
+      const hints = {
+        'auth/operation-not-allowed': 'Anonyme Anmeldung ist in Firebase nicht aktiviert (Authentication → Anmeldemethode → Anonym).',
+        'auth/configuration-not-found': 'Authentication ist im Firebase-Projekt noch nicht eingerichtet.',
+        'auth/invalid-api-key': 'Der apiKey in FIREBASE_CONFIG ist ungültig.'
+      };
+      throw new Error('Anmeldung fehlgeschlagen: ' + (hints[e.code] || e.code || e.message));
+    }
+    return this.uid;
+  }
+  ref(code) { return this.fs.doc(this.db, COLLECTION, DOC_PREFIX + code); }
+  rankRef() { return this.fs.doc(this.db, COLLECTION, RANK_DOC); }
+  friendly(e) {
+    if (e && e.code === 'permission-denied') return 'Keine Berechtigung – bitte Firestore-Regeln prüfen.';
+    return e && e.message ? e.message : 'Verbindungsfehler';
+  }
+  async exists(code) {
+    try { return (await this.fs.getDoc(this.ref(code))).exists(); } catch (e) { throw new Error(this.friendly(e)); }
+  }
+  async save(code, state) {
+    try { await this.fs.setDoc(this.ref(code), clean(state)); } catch (e) { throw new Error(this.friendly(e)); }
+  }
+  async peek(code) {                                        // Spielstand lesen, ohne beizutreten
+    try { const d = await this.fs.getDoc(this.ref(code)); return d.exists() ? d.data() : null; } catch (e) { return null; }
+  }
+  async act(code, fn) {
+    try {
+      await this.fs.runTransaction(this.db, async tx => {
+        const snap = await tx.get(this.ref(code));
+        if (!snap.exists()) throw new Error('Spiel nicht gefunden.');
+        const s = snap.data();
+        if (fn(s) === false) return;
+        TttEngine.touch(s);
+        tx.set(this.ref(code), clean(s));
+      });
+    } catch (e) { throw new Error(this.friendly(e)); }
+  }
+  subscribe(code, cb) {
+    return this.fs.onSnapshot(this.ref(code), snap => cb(snap.exists() ? snap.data() : null),
+      e => console.warn('Snapshot-Fehler', e));
+  }
+  async loadResults() {
+    try { const d = await this.fs.getDoc(this.rankRef()); return d.exists() ? (d.data().entries || []) : []; }
+    catch (e) { throw new Error(this.friendly(e)); }
+  }
+  async recordResult(entry) {
+    try {
+      await this.fs.runTransaction(this.db, async tx => {
+        const snap = await tx.get(this.rankRef());
+        const entries = snap.exists() ? (snap.data().entries || []) : [];
+        if (TttRanking.add(entries, entry)) tx.set(this.rankRef(), clean({ entries }));   // doppelte Meldungen werden ignoriert
+      });
+    } catch (e) { throw new Error(this.friendly(e)); }
+  }
+}
+
+/* ---------- Lokaler Testmodus (ohne Firebase, nur dieses Gerät) ---------- */
+class LocalStore extends GameStore {
+  constructor() { super(); this.listeners = {}; }
+  async init() {
+    let id = localStorage.getItem('wizard.localid');
+    if (!id) { id = 'u' + Math.random().toString(36).slice(2, 12); localStorage.setItem('wizard.localid', id); }
+    return id;
+  }
+  key(code) { return 'ttt.local.' + code; }
+  read(code) { const r = localStorage.getItem(this.key(code)); return r ? JSON.parse(r) : null; }
+  async exists(code) { return !!this.read(code); }
+  async peek(code) { return this.read(code); }
+  async save(code, state) { localStorage.setItem(this.key(code), JSON.stringify(state)); this.emit(code); }
+  emit(code) { (this.listeners[code] || []).forEach(cb => cb(this.read(code))); }
+  async act(code, fn) {
+    const s = this.read(code);
+    if (!s) throw new Error('Spiel nicht gefunden.');
+    if (fn(s) === false) return;
+    TttEngine.touch(s);
+    await this.save(code, s);
+  }
+  subscribe(code, cb) {
+    (this.listeners[code] = this.listeners[code] || []).push(cb);
+    setTimeout(() => cb(this.read(code)), 0);
+    return () => { this.listeners[code] = this.listeners[code].filter(x => x !== cb); };
+  }
+  async loadResults() { return JSON.parse(localStorage.getItem('ttt.local._ranking') || '[]'); }
+  async recordResult(entry) {
+    const list = await this.loadResults();
+    if (TttRanking.add(list, entry)) localStorage.setItem('ttt.local._ranking', JSON.stringify(list));
+  }
+}
+
+/* ---------- Oberfläche ---------- */
+class App {
+  constructor(store) {
+    this.store = store;
+    this.root = document.getElementById('app');
+    this.s = null; this.code = null; this.me = null;
+    this.name = localStorage.getItem('ttt.name') || localStorage.getItem('wizard.name') || '';
+    this.menu = false;                // Menü offen?
+    this.stuck = false;               // zeigt "Host übernehmen"-Hinweis
+    this.recordedId = null;           // zuletzt gemeldetes Spiel (Bestenliste)
+    this.unsub = null; this.botTimer = null; this.stuckTimer = null;
+    this.root.addEventListener('click', e => this.onClick(e));
+    document.getElementById('rank').addEventListener('click', e => this.onClick(e));   // Bestenliste liegt außerhalb von #app
+  }
+
+  /* ----- Start ----- */
+  async boot() {
+    try { this.me = await this.store.init(); }
+    catch (e) { this.root.innerHTML = `<div class="home"><h1>Fehler</h1><p class="sub">${esc(e.message)}</p></div>`; return; }
+    const saved = localStorage.getItem('ttt.code');         // Code wurde schon einmal eingegeben
+    if (saved && this.name) { await this.enter(saved, true); if (this.s) return; }
+    this.renderHome();
+  }
+  async enter(code, silent = false) {
+    try {
+      await this.store.act(code, s => TttEngine.join(s, this.me, this.name));
+    } catch (e) {
+      if (silent) localStorage.removeItem('ttt.code');
+      this.toast(e.message); return false;
+    }
+    localStorage.setItem('ttt.code', code);
+    this.remember(code);
+    this.code = code;
+    this.unsub = this.store.subscribe(code, s => this.onState(s));
+    return true;
+  }
+  leaveLocal() {
+    if (this.unsub) this.unsub();
+    clearTimeout(this.botTimer); clearTimeout(this.stuckTimer);
+    localStorage.removeItem('ttt.code');
+    this.s = null; this.code = null; this.menu = false;
+    this.renderHome();
+  }
+
+  /* ----- Zustandsänderung aus dem Speicher ----- */
+  onState(s) {
+    if (!s) { this.toast('Spiel existiert nicht mehr.'); this.leaveLocal(); return; }
+    this.s = s; this.stuck = false;
+    this.render();
+    this.schedule();
+    if (s.phase === 'finished') this.recordFinished();
+  }
+  // Ergebnis in die Bestenliste eintragen (jedes Gerät meldet, doppelte Einträge werden ignoriert)
+  async recordFinished() {
+    const s = this.s, id = `${s.code}-${s.startedAt || s.createdAt}`;
+    if (this.recordedId === id) return;
+    this.recordedId = id;
+    try { await this.store.recordResult(TttRanking.entryFrom(s)); }
+    catch (e) { this.recordedId = null; console.warn('Ergebnis nicht gespeichert', e); }
+  }
+  // Computerzüge treibt der Host an
+  schedule() {
+    clearTimeout(this.botTimer); clearTimeout(this.stuckTimer);
+    const s = this.s;
+    if (!(s.phase === 'playing' && s.players[s.turn].bot)) return;
+    const seq = s.seq;
+    if (s.hostId === this.me) {
+      this.botTimer = setTimeout(() => this.driverStep(seq), 700);
+    } else {
+      this.stuckTimer = setTimeout(() => {                  // Host evtl. offline
+        if (this.s && this.s.seq === seq) { this.stuck = true; this.render(); }
+      }, 9000);
+    }
+  }
+  async driverStep(seq) {
+    try {
+      await this.store.act(this.code, s => {
+        if (s.seq !== seq) return false;                    // inzwischen weitergespielt
+        TttEngine.botMove(s);
+      });
+    } catch (e) { console.warn(e); }
+  }
+  async act(fn) {
+    try { await this.store.act(this.code, fn); } catch (e) { this.toast(e.message || 'Fehler'); }
+  }
+
+  /* ----- Klicks (Event-Delegation über data-act) ----- */
+  onClick(e) {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    const fn = this['do_' + el.dataset.act];
+    if (fn) fn.call(this, el.dataset.val, el);
+  }
+  readName() {
+    const v = (document.getElementById('name').value || '').trim().slice(0, 14);
+    if (!v) { this.toast('Bitte zuerst einen Namen eingeben.'); return null; }
+    this.name = v; localStorage.setItem('ttt.name', v); localStorage.setItem('wizard.name', v);
+    return v;
+  }
+  async do_new() {
+    const name = this.readName(); if (!name) return;
+    try { const code = await this.store.create(this.me, name); await this.enter(code); }
+    catch (e) { this.toast(e.message); }
+  }
+  async do_join() {
+    const name = this.readName(); if (!name) return;
+    const code = (document.getElementById('code').value || '').trim().toUpperCase();
+    if (code.length !== 5) { this.toast('Der Code hat 5 Zeichen.'); return; }
+    await this.enter(code);
+  }
+  do_level(v)  { this.act(s => TttEngine.setSetting(s, this.me, 'level', v)); }
+  do_bestof(v) { this.act(s => TttEngine.setSetting(s, this.me, 'bestOf', parseInt(v, 10))); }
+  do_start()   { this.act(s => TttEngine.start(s, this.me)); }
+  do_lobby()   { this.act(s => TttEngine.backToLobby(s, this.me)); }
+  do_takeover(){ this.stuck = false; this.act(s => { s.hostId = this.me; }); }
+  do_next()    {                                           // nächste Partie / Endergebnis
+    const seq = this.s.seq;
+    this.act(s => { if (s.seq !== seq) return false; TttEngine.nextGame(s); });
+  }
+  do_cell(v) {
+    const s = this.s, i = parseInt(v, 10);
+    if (s.phase !== 'playing') return;
+    if (s.players[s.turn].id !== this.me) { this.toast('Du bist nicht am Zug.'); return; }
+    this.act(st => TttEngine.move(st, this.me, i));
+  }
+  do_menu()  { this.menu = true; this.render(); }
+  do_close() { this.menu = false; this.render(); }
+  async do_leave() {
+    if (this.s && this.s.phase === 'lobby') { try { await this.store.act(this.code, s => TttEngine.leave(s, this.me)); } catch (e) {} }
+    this.leaveLocal();
+  }
+  do_share() {
+    const url = location.origin + location.pathname + '?code=' + this.code;
+    const text = 'Tic Tac Toe spielen – Beitrittscode: ' + this.code;
+    if (navigator.share) navigator.share({ title: 'Tic Tac Toe', text, url }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(() => this.toast('Code kopiert'));
+  }
+  toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  /* ----- Gemerkte Spiele (nur auf diesem Gerät): so findest du laufende Spiele wieder ----- */
+  games()        { try { return JSON.parse(localStorage.getItem('ttt.games') || '[]'); } catch (e) { return []; } }
+  remember(code) { const l = this.games().filter(g => g.code !== code); l.unshift({ code, ts: Date.now() }); localStorage.setItem('ttt.games', JSON.stringify(l.slice(0, 8))); }
+  forget(code)   { localStorage.setItem('ttt.games', JSON.stringify(this.games().filter(g => g.code !== code))); }
+  do_open(code)   { if (this.readName()) this.enter(code); }
+  do_forget(code) { this.forget(code); this.renderHome(); }
+
+  /* ----- Bestenliste ----- */
+  async do_ranking() {
+    this.rankTab = 'table'; this.rankList = null; this.showRank();
+    try { this.rankList = await this.store.loadResults(); } catch (e) { this.rankList = []; this.toast(e.message); }
+    this.showRank();
+  }
+  do_rtab(v)  { this.rankTab = v; this.showRank(); }
+  do_rclose() { document.getElementById('rank').innerHTML = ''; }
+  showRank() {
+    const list = this.rankList, me = (this.name || '').toLowerCase();
+    const fmt = t => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    let body;
+    if (!list) body = '<p class="hint">Lade …</p>';
+    else if (!list.length) body = '<p class="hint">Noch keine beendeten Spiele. Sobald ein Spiel bis zum Ende gespielt wurde, erscheint es hier.</p>';
+    else if (this.rankTab === 'games') {
+      body = list.slice(0, 30).map(e => `<div style="padding:8px 0;border-bottom:1px solid #ffffff20">
+        <div class="hint">${fmt(e.date)} · ${e.bestOf === 1 ? '1 Partie' : 'Best of ' + e.bestOf} · Computer: ${LEVELS[e.level] || '–'}</div>
+        <div>${esc(e.players[0].name)}${e.players[0].bot ? ' 🤖' : ''} <b>${e.players[0].wins}</b> : <b>${e.players[1].wins}</b> ${esc(e.players[1].name)}${e.players[1].bot ? ' 🤖' : ''}
+          ${e.draws ? '<span class="hint">· ' + e.draws + ' Remis</span>' : ''}</div></div>`).join('');
+    } else {
+      const rows = TttRanking.table(list).map((r, i) => `<tr class="${r.name.toLowerCase() === me ? 'first' : ''}">
+        <td>${i + 1}. ${esc(r.name)}</td><td>${r.games}</td><td>${r.wins}</td><td>${r.draws}</td><td>${r.losses}</td></tr>`).join('');
+      body = `<table><tr><th>Name</th><th>Spiele</th><th>Siege</th><th>Remis</th><th>Niederl.</th></tr>${rows}</table>
+        <p class="hint">Gewertet werden nur beendete Spiele, Zuordnung über den Namen. Der Computer ist nicht in der Rangliste.</p>`;
+    }
+    document.getElementById('rank').innerHTML = `<div class="overlay"><div class="panel"><h2>🏆 Bestenliste Tic Tac Toe</h2>
+      <div class="seg" style="margin-bottom:10px">
+        <button class="${this.rankTab === 'table' ? 'on' : ''}" data-act="rtab" data-val="table">Rangliste</button>
+        <button class="${this.rankTab === 'games' ? 'on' : ''}" data-act="rtab" data-val="games">Spiele</button></div>
+      ${body}<button class="btn primary" data-act="rclose">Schließen</button></div></div>`;
+  }
+
+  /* ----- Rendering ----- */
+  render() {
+    if (!this.s) return this.renderHome();
+    if (this.s.phase === 'lobby') return this.renderLobby();
+    return this.renderGame();
+  }
+
+  // Liste der gemerkten Spiele; Stand wird nachgeladen
+  savedHtml() {
+    const list = this.games();
+    if (!list.length) return '';
+    setTimeout(() => list.forEach(g => this.store.peek(g.code).then(st => {
+      const el = document.getElementById('gi-' + g.code); if (!el) return;
+      el.textContent = !st ? 'nicht mehr vorhanden' : st.phase === 'lobby' ? 'Lobby' : st.phase === 'finished' ? 'beendet'
+        : `Partie ${st.gameNo} · ${st.scores[st.players[0].id]} : ${st.scores[st.players[1].id]}`;
+    })), 0);
+    return `<h3 style="margin:20px 0 6px">Meine Spiele</h3><ul class="plist">` + list.map(g => `<li>
+      <div style="flex:1"><b style="letter-spacing:2px">${esc(g.code)}</b><div class="hint" id="gi-${esc(g.code)}">…</div></div>
+      <button class="btn small primary" data-act="open" data-val="${esc(g.code)}">Fortsetzen</button>
+      <button class="btn small" data-act="forget" data-val="${esc(g.code)}">✕</button></li>`).join('') + '</ul>';
+  }
+
+  renderHome() {
+    const prefill = new URLSearchParams(location.search).get('code') || '';
+    this.root.innerHTML = `
+      <div class="home">
+        <a class="back" href="./">← Alle Spiele</a>
+        <h1>Tic Tac Toe</h1>
+        <p class="sub">Drei in einer Reihe – gegen Freunde oder den Computer</p>
+        <label>Dein Name</label>
+        <input id="name" class="field" maxlength="14" placeholder="Name" value="${esc(this.name)}">
+        <button class="btn primary" data-act="new">Neues Spiel erstellen</button>
+        <div class="or">oder mit Code beitreten</div>
+        <input id="code" class="field" maxlength="5" placeholder="Beitrittscode" autocapitalize="characters"
+               autocomplete="off" value="${esc(prefill.toUpperCase())}" style="text-transform:uppercase;letter-spacing:4px;text-align:center">
+        <button class="btn" data-act="join">Beitreten</button>
+        ${this.savedHtml()}
+        <button class="btn" style="margin-top:14px" data-act="ranking">🏆 Bestenliste</button>
+        <p class="hint" style="margin-top:18px">Allein spielen: Spiel erstellen und starten – dann spielt der Computer mit.
+        Zu zweit: Code teilen, der Mitspieler tritt bei.</p>
+        ${USE_FIREBASE ? '' : '<p class="hint" style="color:#ffb74d">Testmodus: Firebase ist noch nicht eingetragen – das Spiel läuft nur auf diesem Gerät.</p>'}
+      </div>`;
+  }
+
+  renderLobby() {
+    const s = this.s, isHost = s.hostId === this.me, humans = s.players.length;
+    const seg = (act, opts, cur) => `<div class="seg ${isHost ? '' : 'off'}">` +
+      opts.map(([v, l]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-act="${act}" data-val="${v}">${l}</button>`).join('') + '</div>';
+    this.root.innerHTML = `
+      <div class="lobby">
+        <div class="codebox">Beitrittscode<b class="code">${esc(s.code)}</b>
+          <button class="btn small" data-act="share">Code teilen</button></div>
+        <h3 style="margin:0">Spieler (${humans})</h3>
+        <ul class="plist">${s.players.map(p => `<li><span class="dot" style="--pc:${p.color}"></span>${esc(p.name)}
+          ${p.id === s.hostId ? '<span class="hint">· Host</span>' : ''}${p.id === this.me ? '<span class="hint">· du</span>' : ''}</li>`).join('')}
+          ${humans < 2 ? '<li class="hint">Zweiter Platz: Computer (oder Mitspieler per Code)</li>' : ''}</ul>
+        ${humans < 2 ? `<div class="setting">Schwierigkeit des Computers</div>${seg('level', Object.entries(LEVELS), s.settings.level)}` : ''}
+        <div class="setting">Spiellänge</div>
+        ${seg('bestof', [[1, '1 Partie'], [3, 'Best of 3'], [5, 'Best of 5']], s.settings.bestOf)}
+        ${isHost ? '<button class="btn primary" style="margin-top:14px" data-act="start">Spiel starten</button>'
+                 : '<p class="hint" style="text-align:center">Warte, bis der Host das Spiel startet …</p>'}
+        <button class="btn" style="margin-top:8px" data-act="leave">Verlassen</button>
+      </div>`;
+  }
+
+  statusText() {
+    const s = this.s;
+    if (s.phase === 'gameEnd') return s.msg;
+    const actor = s.players[s.turn];
+    return actor.id === this.me ? `Du bist dran (${actor.mark})` : `${actor.name} ist am Zug (${actor.mark}) …`;
+  }
+
+  renderGame() {
+    const s = this.s, me = this.me;
+    const myTurn = s.phase === 'playing' && s.players[s.turn].id === me;
+    const [a, b] = s.players;
+    const panel = (p, i) => `<div class="pl ${s.phase === 'playing' && s.turn === i ? 'turn' : ''}" style="border-left:5px solid ${p.color}">
+      <div class="pn">${Mark.svg(p.mark)}${esc(p.name)}${p.bot ? ' 🤖' : ''}</div><div class="ps">${s.scores[p.id]}</div></div>`;
+    const cells = s.board.map((m, i) => {
+      const win = s.winLine && s.winLine.includes(i);
+      return `<button class="cell ${win ? 'win' : ''} ${myTurn && !m ? 'can' : ''}" data-act="cell" data-val="${i}">${Mark.svg(m)}</button>`;
+    }).join('');
+    const over = s.phase === 'gameEnd' && TttEngine.isOver(s);
+    const actions = s.phase === 'gameEnd'
+      ? `<button class="btn primary" data-act="next">${over ? 'Endergebnis' : 'Nächste Partie'}</button>` : '';
+    this.root.innerHTML = `
+      <div class="top">
+        <div class="round">Partie ${s.gameNo}${s.settings.bestOf > 1 ? ' von max. ' + s.settings.bestOf : ''}</div>
+        <button class="iconbtn" data-act="menu">☰</button>
+      </div>
+      <div class="score">${panel(a, 0)}<div class="mid"><b>${s.draws}</b>Remis</div>${panel(b, 1)}</div>
+      ${this.stuck ? '<div class="banner"><span>Computer hängt? Der Host ist evtl. offline.</span><button class="btn small primary" data-act="takeover">Host übernehmen</button></div>' : ''}
+      <div class="status">${esc(this.statusText())}</div>
+      <div class="boardwrap"><div class="board">${cells}</div></div>
+      <div class="actions">${actions}</div>
+      ${this.overlayHtml()}`;
+  }
+
+  /* ----- Overlays: Menü und Endstand ----- */
+  overlayHtml() {
+    const s = this.s;
+    if (s.phase === 'finished') return this.finishedHtml();
+    if (this.menu) {
+      const isHost = s.hostId === this.me;
+      return `<div class="overlay"><div class="panel"><h2>Menü</h2>
+        <p class="hint">Beitrittscode: <b style="color:var(--gold);letter-spacing:3px">${esc(s.code)}</b> · Computer: ${LEVELS[s.settings.level]}</p>
+        <button class="btn" data-act="ranking">🏆 Bestenliste</button>
+        <button class="btn" data-act="share">Code teilen</button>
+        ${isHost ? '' : '<button class="btn" data-act="takeover">Host übernehmen (Computerzüge steuern)</button>'}
+        <button class="btn" data-act="leave">Zur Startseite (Spiel bleibt gespeichert)</button>
+        <button class="btn primary" data-act="close">Schließen</button></div></div>`;
+    }
+    return '';
+  }
+  finishedHtml() {
+    const s = this.s, isHost = s.hostId === this.me, w = TttEngine.matchWinner(s);
+    const [a, b] = s.players;
+    return `<div class="overlay"><div class="panel"><h2>${w ? '🏆 ' + esc(TttEngine.name(s, w)) + ' gewinnt!' : 'Unentschieden'}</h2>
+      <table><tr class="${w === a.id ? 'first' : ''}"><td>${esc(a.name)}${a.bot ? ' 🤖' : ''}</td><td><b>${s.scores[a.id]}</b></td></tr>
+      <tr class="${w === b.id ? 'first' : ''}"><td>${esc(b.name)}${b.bot ? ' 🤖' : ''}</td><td><b>${s.scores[b.id]}</b></td></tr>
+      <tr><td class="hint">Remis</td><td>${s.draws}</td></tr></table>
+      <button class="btn" data-act="ranking">🏆 Bestenliste</button>
+      ${isHost ? '<button class="btn primary" data-act="lobby">Neues Spiel (zurück zur Lobby)</button>'
+               : '<p class="hint" style="text-align:center">Der Host kann ein neues Spiel starten.</p>'}
+      <button class="btn" data-act="leave">Verlassen</button></div></div>`;
+  }
+}
+
+/* ---------- Start ---------- */
+const store = USE_FIREBASE ? new FirebaseStore(FIREBASE_CONFIG) : new LocalStore();
+// Sichtbare Höhe merken (iOS: 100dvh stimmt im Vollbildmodus nicht immer)
+const fitHeight = () => document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
+fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', fitHeight);
+new App(store).boot();
+</script>
+</body>
+</html>
