@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Uno">
+<meta name="theme-color" content="#14304f">
+<title>Uno</title>
+<style>
+:root{
+  --bg:#14304f; --bg2:#1d4a78; --gold:#f4c542;
+  --R:#d93a3a; --Y:#e0a800; --G:#2e9d4a; --B:#2f6fd6;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:#fff;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overscroll-behavior:none}
+/* Höhe = sichtbare Fensterhöhe (wird per Skript gesetzt, Rückfall 100dvh); Ränder passen sich der Notch an */
+#app{height:var(--app-h,100dvh);display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 12px) 10px calc(env(safe-area-inset-bottom) + 6px);overflow:hidden}
+button{font:inherit;color:inherit}
+input{font:inherit}
+
+/* ---------- Allgemeine Bausteine ---------- */
+.btn{display:block;width:100%;padding:13px;border-radius:12px;border:1px solid #ffffff40;
+  background:#ffffff18;font-weight:600;font-size:16px}
+.btn.primary{background:var(--gold);color:#222;border-color:var(--gold)}
+.btn.small{display:inline-block;width:auto;padding:8px 14px;font-size:14px}
+input.field{width:100%;padding:13px;border-radius:12px;border:1px solid #ffffff40;
+  background:#00000030;color:#fff;font-size:17px;margin:6px 0 12px}
+.hint{opacity:.65;font-size:13px;line-height:1.4}
+.or{text-align:center;opacity:.6;margin:12px 0}
+h1{margin:6px 0 0;font-size:34px;text-align:center}
+.sub{text-align:center;opacity:.7;margin:4px 0 22px}
+.back{display:inline-block;color:#fff;opacity:.7;text-decoration:none;font-size:14px;margin-bottom:4px}
+.home,.lobby{max-width:460px;width:100%;margin:0 auto;overflow-y:auto}
+
+/* ---------- Lobby ---------- */
+.codebox{background:#00000030;border-radius:14px;padding:14px;text-align:center;margin:8px 0 14px}
+.codebox .code{display:block;font-size:40px;letter-spacing:8px;margin:4px 0 8px;color:var(--gold)}
+.plist{list-style:none;padding:0;margin:6px 0 14px}
+.plist li{display:flex;align-items:center;gap:10px;background:#ffffff12;border-radius:10px;padding:10px 12px;margin-bottom:6px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--pc,#fff)}
+.setting{margin:12px 0 4px;font-size:14px;opacity:.8}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:11px 0;border-radius:10px;border:1px solid #ffffff40;background:#ffffff10;font-weight:600;font-size:15px}
+.seg button.on{background:var(--gold);color:#222;border-color:var(--gold)}
+.seg.off{opacity:.55;pointer-events:none}
+
+/* ---------- Spiel ---------- */
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top .round{font-weight:700;font-size:15px}
+.top .dir{font-size:26px;opacity:.85}
+.iconbtn{width:42px;height:42px;border-radius:12px;border:1px solid #ffffff40;background:#ffffff18;font-size:20px}
+.players{display:grid;gap:6px;margin:8px 0}
+.pl{background:#00000030;border-radius:10px;padding:6px 8px;border:2px solid transparent;border-left:5px solid var(--pc);min-width:0}
+.pl.turn{border-color:var(--gold);background:#f4c54226}
+.pl .pn{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl .ps{font-size:11.5px;opacity:.85}
+.pl.uno .ps b{color:#ff8a65}
+.status{text-align:center;min-height:20px;font-size:15px;color:var(--gold);margin:2px 0}
+.last{text-align:center;font-size:13px;opacity:.8;min-height:18px}
+.table{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:22px;
+  background:radial-gradient(ellipse at center,var(--bg2),var(--bg));border-radius:18px;padding:10px;margin:6px 0 8px}
+.pilebox{text-align:center;font-size:12px;opacity:.9}
+.pilebox.active .ucard{box-shadow:0 0 0 3px var(--gold),0 3px 8px #0008;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{transform:translateY(-3px)}}
+.cc{width:46px;height:46px;border-radius:50%;border:3px solid #fff;margin:0 auto 4px;background:var(--cc)}
+.actions{margin-bottom:6px;text-align:center}
+.actions .lbl{font-size:13px;opacity:.8;margin-bottom:5px}
+.hand{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;padding-top:16px}
+.banner{background:#b3261e;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.colors{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.colors button{height:64px;border-radius:12px;border:3px solid #fff;color:#fff;font-size:17px;font-weight:800}
+.colors .R{background:var(--R)}.colors .Y{background:var(--Y)}.colors .G{background:var(--G)}.colors .B{background:var(--B)}
+
+/* ---------- Karten (eigenes Design) ---------- */
+.ucard{width:var(--cw,52px);aspect-ratio:2/3;border-radius:9px;border:2px solid #fffdf6;
+  background:linear-gradient(160deg,var(--c1),var(--c2));color:#fff;position:relative;overflow:hidden;
+  box-shadow:0 2px 4px #0007;user-select:none;flex:0 0 auto;transition:transform .12s;font-weight:800}
+.ucard::before{content:"";position:absolute;inset:3px;border:1px solid #ffffff70;border-radius:6px;z-index:2;pointer-events:none}
+.ucard svg{display:block}
+.ucard .bg{position:absolute;inset:0;width:100%;height:100%;opacity:.16}
+.ucard .mid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:calc(var(--cw,52px)*.56);line-height:1;text-shadow:0 2px 4px #0009}
+.ucard .mid svg{width:56%;height:auto;filter:drop-shadow(0 2px 3px #0008)}
+.ucard .cn,.ucard .cn2{position:absolute;z-index:3;font-size:calc(var(--cw,52px)*.24);line-height:1;text-shadow:0 1px 2px #0006}
+.ucard .cn{top:4px;left:5px}
+.ucard .cn2{bottom:4px;right:5px;transform:rotate(180deg)}
+.ucard.R{--c1:#ea5148;--c2:#a31f1b}.ucard.Y{--c1:#f6c93a;--c2:#c28600}
+.ucard.G{--c1:#4cbc6a;--c2:#1c7436}.ucard.B{--c1:#5592f0;--c2:#1d4aa3}
+.ucard.W{--c1:#3a3f55;--c2:#14172a}
+.ucard.back{--c1:#23314f;--c2:#0c1424}
+.ucard.back .mid svg{width:60%}
+.ucard.dim{opacity:.35}
+.ucard.sel{transform:translateY(-14px);box-shadow:0 8px 12px #000a}
+.ucard.mini{--cw:30px;border-width:1.5px;border-radius:5px}
+
+/* ---------- Overlays ---------- */
+.overlay{position:fixed;inset:0;background:#000000b8;display:flex;align-items:center;justify-content:center;
+  padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 14px);z-index:10}
+.panel{background:#112a45;border:1px solid #ffffff30;border-radius:16px;padding:16px;width:100%;max-width:480px;max-height:100%;overflow:auto}
+.panel h2{margin:0 0 10px;font-size:20px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 4px;text-align:center;border-bottom:1px solid #ffffff20}
+th:first-child,td:first-child{text-align:left}
+td small{display:block;opacity:.6;font-size:11px}
+.pos{color:#7ee08f}.neg{color:#ff8a80}
+.first td{color:var(--gold);font-weight:700}
+.panel .btn{margin-top:10px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);
+  background:#000000d0;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;
+  transition:opacity .2s;z-index:20;max-width:90%;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<div id="rank"></div>
+
+<!-- =====================================================================
+     TEIL 1: SPIELLOGIK (ohne Oberfläche und ohne Firebase)
+     Klassen: UnoCard, UnoDeck, UnoRules, UnoRanking, UnoEngine, UnoAi (Easy/Medium/Hard), UnoArt
+     ===================================================================== -->
+<script>
+"use strict";
+
+/* ---------- Konstanten ---------- */
+const COLORS = ['R', 'Y', 'G', 'B'];                        // Rot, Gelb, Grün, Blau
+const COLOR_NAME = { R: 'Rot', Y: 'Gelb', G: 'Grün', B: 'Blau' };
+const LEVELS = { easy: 'Leicht', medium: 'Mittel', hard: 'Schwer' };
+const PLAYER_COLORS = ['#ef6f6f', '#64b5f6', '#81c784', '#ffb74d', '#ba68c8', '#4dd0e1'];
+const BOT_NAMES = ['Pixel', 'Turbo', 'Mika', 'Zack', 'Nova', 'Fips', 'Luna', 'Rocky'];
+const HAND_SIZE = 7;
+const TARGETS = [0, 100, 250, 500];                         // 0 = nur eine Runde
+
+/* ---------- Karte ----------
+   Codes: Farbe + Wert, z. B. 'R5' (Rot 5), 'GS' (Grün Aussetzen), 'BU' (Blau Richtungswechsel),
+   'YD' (Gelb +2). Joker: 'W' (Farbwahl), 'F' (Farbwahl +4). Karten dürfen mehrfach vorkommen. */
+class UnoCard {
+  static color(c)  { return COLORS.includes(c[0]) ? c[0] : null; }
+  static isWild(c) { return c === 'W' || c === 'F'; }
+  static kind(c) {
+    if (c === 'W') return 'wild';
+    if (c === 'F') return 'w4';
+    const v = c.slice(1);
+    return v === 'S' ? 'skip' : v === 'U' ? 'rev' : v === 'D' ? 'd2' : 'num';
+  }
+  static num(c)    { return UnoCard.kind(c) === 'num' ? parseInt(c.slice(1), 10) : -1; }
+  // Punkte für die Wertung am Rundenende
+  static points(c) {
+    const k = UnoCard.kind(c);
+    return k === 'num' ? UnoCard.num(c) : (k === 'wild' || k === 'w4') ? 50 : 20;
+  }
+  // Gleiche Zahl bzw. gleiches Symbol (erlaubt den Farbwechsel)
+  static sameFace(a, b) {
+    if (UnoCard.isWild(a) || UnoCard.isWild(b)) return false;
+    const k = UnoCard.kind(a);
+    return k === UnoCard.kind(b) && (k !== 'num' || UnoCard.num(a) === UnoCard.num(b));
+  }
+  static label(c) {
+    const k = UnoCard.kind(c);
+    if (k === 'wild') return 'Farbwahl';
+    if (k === 'w4') return 'Farbwahl +4';
+    const t = { num: UnoCard.num(c), skip: 'Aussetzen', rev: 'Richtungswechsel', d2: '+2' }[k];
+    return COLOR_NAME[UnoCard.color(c)] + ' ' + t;
+  }
+}
+
+/* ---------- Kartenstapel (108 Karten) ---------- */
+class UnoDeck {
+  static full() {
+    const d = [];
+    for (const c of COLORS) {
+      d.push(c + '0');                                      // eine 0 je Farbe
+      for (let v = 1; v <= 9; v++) d.push(c + v, c + v);    // 1-9 doppelt
+      for (const x of ['S', 'U', 'D']) d.push(c + x, c + x);// Aussetzen, Wechsel, +2 doppelt
+    }
+    for (let i = 0; i < 4; i++) d.push('W', 'F');           // 4 Farbwahl, 4 Farbwahl +4
+    return d;
+  }
+  static shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+  // Sortierung der Hand: nach Farbe, dann Zahl/Symbol; Joker zuletzt
+  static sortHand(hand) {
+    const rank = { num: 0, skip: 10, rev: 11, d2: 12, wild: 20, w4: 21 };
+    const key = c => (UnoCard.color(c) ? COLORS.indexOf(UnoCard.color(c)) * 100 : 900) + rank[UnoCard.kind(c)] + Math.max(UnoCard.num(c), 0);
+    return hand.slice().sort((a, b) => key(a) - key(b));
+  }
+}
+
+/* ---------- Spielregeln (reine Hilfsfunktionen) ---------- */
+class UnoRules {
+  // Darf die Karte gespielt werden? Farbwahl +4 nur, wenn keine Karte der aktuellen Farbe auf der Hand ist.
+  static canPlay(card, hand, top, color) {
+    if (card === 'W') return true;
+    if (card === 'F') return !hand.some(c => UnoCard.color(c) === color);
+    return UnoCard.color(card) === color || UnoCard.sameFace(card, top);
+  }
+  static legal(hand, top, color) { return hand.filter(c => UnoRules.canPlay(c, hand, top, color)); }
+}
+
+/* ---------- Bestenliste ----------
+   Beendete Spiele werden als Einträge gespeichert (neueste zuerst). Die Rangliste wird daraus berechnet:
+   nur Menschen, Zuordnung über den Namen. Computerspieler stehen nur in der Spielübersicht. */
+class UnoRanking {
+  static get MAX() { return 500; }
+  static entryFrom(s) {
+    const players = s.players.map(p => ({ name: p.name, bot: !!p.bot, pts: s.scores[p.id] })).sort((a, b) => b.pts - a.pts);
+    return { id: `${s.code}-${s.startedAt || s.createdAt}`, date: Date.now(), rounds: s.history.length,
+             target: s.settings.target || 0, level: s.settings.level, players };
+  }
+  static add(list, entry) {
+    if (list.some(e => e.id === entry.id)) return false;
+    list.unshift(entry);
+    if (list.length > UnoRanking.MAX) list.length = UnoRanking.MAX;
+    return true;
+  }
+  // Rangliste: Siege, dann Siegquote, dann Spielanzahl
+  static table(list) {
+    const rows = {};
+    list.forEach(e => {
+      const top = Math.max(...e.players.map(p => p.pts));
+      e.players.filter(p => !p.bot).forEach(p => {
+        const r = rows[p.name.toLowerCase()] = rows[p.name.toLowerCase()] || { name: p.name, games: 0, wins: 0 };
+        r.games++;
+        if (p.pts === top) r.wins++;
+      });
+    });
+    return Object.values(rows).map(r => Object.assign(r, { quote: r.wins / r.games }))
+      .sort((a, b) => b.wins - a.wins || b.quote - a.quote || b.games - a.games);
+  }
+}
+
+/* ---------- Spiel-Engine ----------
+   Alle Methoden verändern das übergebene State-Objekt `s` direkt und werfen bei ungültigen Aktionen
+   einen Error. Der State ist rein JSON-fähig (für Firestore).
+   Phasen: lobby -> playing -> roundEnd -> (playing ...) -> finished */
+class UnoEngine {
+  static create(code, hostId, hostName) {
+    return {
+      code, seq: 0, phase: 'lobby', hostId, createdAt: Date.now(), updatedAt: Date.now(),
+      settings: { level: 'medium', total: 4, target: 0 },    // target 0 = eine Runde
+      players: [{ id: hostId, name: hostName, bot: false, color: PLAYER_COLORS[0] }],
+      msg: ''
+    };
+  }
+  static touch(s)     { s.seq = (s.seq || 0) + 1; s.updatedAt = Date.now(); }
+  static idx(s, pid)  { return s.players.findIndex(p => p.id === pid); }
+  static name(s, pid) { const p = s.players.find(p => p.id === pid); return p ? p.name : '?'; }
+  static assertTurn(s, pid) {
+    if (s.paused) throw new Error('Das Spiel ist pausiert.');
+    if (s.phase !== 'playing') throw new Error('Das geht gerade nicht.');
+    if (s.players[s.turn].id !== pid) throw new Error('Du bist nicht am Zug.');
+  }
+  // Zug weitergeben (steps Spieler in Spielrichtung)
+  static next(s, steps = 1) {
+    const n = s.players.length;
+    s.turn = (((s.turn + s.dir * steps) % n) + n) % n;
+  }
+
+  /* ----- Lobby ----- */
+  // Beitritt. Gleicher Name = gleiche Person (Wiedereintritt, auch mit neuem Gerät).
+  static join(s, id, name) {
+    if (s.players.some(p => p.id === id)) return false;
+    const same = s.players.find(p => !p.bot && p.name.toLowerCase() === name.toLowerCase());
+    if (same) { UnoEngine.renameId(s, same.id, id); return; }
+    if (s.phase !== 'lobby') throw new Error('Das Spiel läuft bereits. Zum Wiedereintritt denselben Namen wie vorher verwenden.');
+    if (s.players.filter(p => !p.bot).length >= 6) throw new Error('Das Spiel ist voll (max. 6 Personen).');
+    s.players.push({ id, name, bot: false, color: PLAYER_COLORS[s.players.length % 6] });
+  }
+  static leave(s, id) {
+    if (s.phase !== 'lobby') return false;
+    s.players = s.players.filter(p => p.id !== id);
+    if (s.hostId === id && s.players.length) s.hostId = s.players[0].id;
+  }
+  static setSetting(s, pid, key, val) {
+    if (s.phase !== 'lobby') throw new Error('Einstellungen nur in der Lobby.');
+    if (pid !== s.hostId) throw new Error('Nur der Host kann das ändern.');
+    if (key === 'level' && LEVELS[val]) s.settings.level = val;
+    else if (key === 'total' && [2, 3, 4, 5, 6].includes(val)) s.settings.total = val;
+    else if (key === 'target' && TARGETS.includes(val)) s.settings.target = val;
+    else throw new Error('Ungültige Einstellung.');
+  }
+  // Spielstart: fehlende Plätze werden mit Computerspielern aufgefüllt (mind. 2 Spieler)
+  static start(s, pid) {
+    if (s.phase !== 'lobby') throw new Error('Das Spiel läuft schon.');
+    if (pid !== s.hostId) throw new Error('Nur der Host kann starten.');
+    const humans = s.players.filter(p => !p.bot);
+    const total = Math.min(6, Math.max(2, s.settings.total, humans.length));
+    const names = UnoDeck.shuffle(BOT_NAMES.slice());
+    const bots = [];
+    for (let i = 0; i < total - humans.length; i++) bots.push({ id: 'bot' + (i + 1), name: names[i], bot: true });
+    s.players = UnoDeck.shuffle([...humans, ...bots]);
+    s.players.forEach((p, i) => { p.color = PLAYER_COLORS[i]; });
+    s.scores = {}; s.players.forEach(p => { s.scores[p.id] = 0; });
+    s.round = 1; s.dealer = 0; s.history = []; s.startedAt = Date.now();
+    UnoEngine.startRound(s);
+  }
+  static backToLobby(s, pid) {
+    if (pid !== s.hostId) throw new Error('Nur der Host kann das.');
+    s.players = s.players.filter(p => !p.bot);
+    for (const k of ['hands', 'draw', 'discard', 'color', 'dir', 'turn', 'drew', 'lacks', 'scores', 'history', 'round', 'dealer', 'paused', 'pausedBy', 'startedAt'])
+      delete s[k];
+    s.phase = 'lobby'; s.msg = '';
+  }
+  // Pause: Der Spielstand bleibt gespeichert, es laufen keine Züge und keine Computerzüge mehr
+  static pause(s, pid) {
+    if (s.phase === 'lobby' || s.phase === 'finished') throw new Error('Pausieren geht nur im laufenden Spiel.');
+    if (UnoEngine.idx(s, pid) < 0) throw new Error('Nur Mitspielende können pausieren.');
+    s.paused = true; s.pausedBy = UnoEngine.name(s, pid);
+  }
+  static resume(s, pid) {
+    if (!s.paused) return false;
+    if (UnoEngine.idx(s, pid) < 0) throw new Error('Nur Mitspielende können fortsetzen.');
+    s.paused = false; delete s.pausedBy;
+  }
+  // Spieler-ID ersetzen (Wiedereintritt mit neuer ID)
+  static renameId(s, oldId, newId) {
+    s.players.forEach(p => { if (p.id === oldId) p.id = newId; });
+    for (const k of ['hands', 'scores', 'lacks']) if (s[k] && oldId in s[k]) { s[k][newId] = s[k][oldId]; delete s[k][oldId]; }
+    (s.history || []).forEach(h => {
+      if (h.winner === oldId) h.winner = newId;
+      if (h.left && oldId in h.left) { h.left[newId] = h.left[oldId]; delete h.left[oldId]; }
+    });
+    if (s.hostId === oldId) s.hostId = newId;
+  }
+
+  /* ----- Runde ----- */
+  // Karten aus dem Nachziehstapel nehmen; ist er leer, wird der Ablagestapel (ohne oberste Karte) neu gemischt
+  static take(s, n) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      if (!s.draw.length && s.discard.length > 1) {
+        const top = s.discard.pop();
+        s.draw = UnoDeck.shuffle(s.discard); s.discard = [top];
+      }
+      if (!s.draw.length) break;                            // alle Karten sind auf den Händen
+      out.push(s.draw.shift());
+    }
+    return out;
+  }
+  static startRound(s) {
+    const n = s.players.length;
+    s.draw = UnoDeck.shuffle(UnoDeck.full()); s.discard = []; s.hands = {}; s.lacks = {};
+    s.players.forEach(p => { s.hands[p.id] = s.draw.splice(0, HAND_SIZE); s.lacks[p.id] = []; });
+    let top = s.draw.shift();
+    while (top === 'F') { s.draw.push(top); UnoDeck.shuffle(s.draw); top = s.draw.shift(); }   // Start nie mit +4
+    s.discard.push(top);
+    s.dir = 1; s.drew = null;
+    s.color = UnoCard.color(top) || COLORS[Math.floor(Math.random() * 4)];
+    const first = (s.dealer + 1) % n, k = UnoCard.kind(top);
+    s.turn = first; s.msg = 'Startkarte: ' + UnoCard.label(top);
+    if (k === 'skip') { s.turn = (first + 1) % n; s.msg += ' – ' + UnoEngine.name(s, s.players[first].id) + ' setzt aus'; }
+    else if (k === 'rev') { s.dir = -1; s.turn = s.dealer; }                   // Geber beginnt, Richtung gedreht
+    else if (k === 'd2') {
+      s.hands[s.players[first].id].push(...UnoEngine.take(s, 2));
+      s.turn = (first + 1) % n; s.msg += ' – ' + UnoEngine.name(s, s.players[first].id) + ' zieht 2';
+    } else if (k === 'wild') s.msg += ' (Farbe: ' + COLOR_NAME[s.color] + ')';
+    s.phase = 'playing';
+  }
+
+  /* ----- Züge ----- */
+  // Karte spielen; bei Jokern muss die gewünschte Farbe mitgegeben werden
+  static play(s, pid, card, color) {
+    UnoEngine.assertTurn(s, pid);
+    const hand = s.hands[pid], top = s.discard[s.discard.length - 1];
+    if (!hand.includes(card)) throw new Error('Diese Karte hast du nicht.');
+    if (s.drew && card !== s.drew) throw new Error('Nach dem Ziehen darfst du nur die gezogene Karte spielen.');
+    if (!UnoRules.canPlay(card, hand, top, s.color)) throw new Error(card === 'F' ? 'Farbwahl +4 geht nur ohne passende Farbe.' : 'Die Karte passt nicht.');
+    if (UnoCard.isWild(card) && !COLORS.includes(color)) throw new Error('Bitte eine Farbe wählen.');
+    hand.splice(hand.indexOf(card), 1);
+    s.discard.push(card);
+    const own = UnoCard.color(card);
+    s.color = own || color;
+    if (own) s.lacks[pid] = s.lacks[pid].filter(c => c !== own);   // wer die Farbe spielt, hat sie
+    s.drew = null;
+
+    const n = s.players.length, k = UnoCard.kind(card), who = UnoEngine.name(s, pid);
+    const victim = s.players[(((s.turn + s.dir) % n) + n) % n];
+    let msg = `${who} spielt ${UnoCard.label(card)}` + (own ? '' : ' → ' + COLOR_NAME[s.color]);
+    if (k === 'skip')      { UnoEngine.next(s, 2); msg += ` – ${victim.name} setzt aus`; }
+    else if (k === 'rev')  {
+      s.dir *= -1;
+      if (n === 2) { UnoEngine.next(s, 2); msg += ' – Richtungswechsel (wie Aussetzen)'; }
+      else { UnoEngine.next(s, 1); msg += ' – Richtungswechsel'; }
+    } else if (k === 'd2' || k === 'w4') {
+      const cnt = k === 'd2' ? 2 : 4;
+      s.hands[victim.id].push(...UnoEngine.take(s, cnt));
+      UnoEngine.next(s, 2); msg += ` – ${victim.name} zieht ${cnt}`;
+    } else UnoEngine.next(s, 1);
+    if (hand.length === 1) msg += ' – UNO!';
+    s.msg = msg;
+    if (hand.length === 0) UnoEngine.endRound(s, pid);
+  }
+  // Eine Karte ziehen. Passt sie, darf sie gespielt werden (oder passen); sonst ist der nächste dran.
+  static draw(s, pid) {
+    UnoEngine.assertTurn(s, pid);
+    if (s.drew) throw new Error('Du hast schon gezogen – spiele die Karte oder passe.');
+    const hand = s.hands[pid], top = s.discard[s.discard.length - 1], who = UnoEngine.name(s, pid);
+    // Hat der Spieler die aktuelle Farbe nicht, merken (Hinweis für schwere Computer)
+    if (!hand.some(c => UnoCard.color(c) === s.color) && !s.lacks[pid].includes(s.color)) s.lacks[pid].push(s.color);
+    const got = UnoEngine.take(s, 1);
+    if (!got.length) { s.msg = `${who} kann nichts mehr ziehen`; UnoEngine.next(s); return; }
+    hand.push(got[0]);
+    if (UnoRules.canPlay(got[0], hand, top, s.color)) { s.drew = got[0]; s.msg = `${who} zieht eine Karte`; }
+    else { s.msg = `${who} zieht eine Karte`; UnoEngine.next(s); }
+  }
+  static pass(s, pid) {
+    UnoEngine.assertTurn(s, pid);
+    if (!s.drew) throw new Error('Passen geht erst nach dem Ziehen.');
+    s.drew = null; s.msg = UnoEngine.name(s, pid) + ' passt'; UnoEngine.next(s);
+  }
+
+  /* ----- Rundenende ----- */
+  // Punkte: Summe der Karten aller anderen Spieler
+  static endRound(s, winner) {
+    const left = {};
+    let pts = 0;
+    s.players.forEach(p => {
+      left[p.id] = s.hands[p.id].reduce((a, c) => a + UnoCard.points(c), 0);
+      if (p.id !== winner) pts += left[p.id];
+    });
+    s.scores[winner] += pts;
+    s.history.push({ round: s.round, winner, pts, left });
+    s.phase = 'roundEnd'; s.msg = `${UnoEngine.name(s, winner)} gewinnt die Runde (+${pts})`;
+  }
+  static isOver(s) { return !s.settings.target || Math.max(...Object.values(s.scores)) >= s.settings.target; }
+  static nextRound(s) {
+    if (s.paused) throw new Error('Das Spiel ist pausiert.');
+    if (s.phase !== 'roundEnd') throw new Error('Das geht gerade nicht.');
+    if (UnoEngine.isOver(s)) { s.phase = 'finished'; return; }
+    s.round++; s.dealer = (s.dealer + 1) % s.players.length;
+    UnoEngine.startRound(s);
+  }
+
+  /* ----- Computerspieler ----- */
+  // Führt den Zug des aktuell aktiven Computerspielers aus
+  static botMove(s) {
+    if (s.paused) throw new Error('Das Spiel ist pausiert.');
+    const p = s.players[s.turn];
+    if (!p || !p.bot || s.phase !== 'playing') throw new Error('Kein Computerspieler am Zug.');
+    const n = s.players.length, hand = s.hands[p.id], top = s.discard[s.discard.length - 1];
+    const nextP = s.players[(((s.turn + s.dir) % n) + n) % n];
+    const ctx = {
+      hand, top, color: s.color, n, nextCount: s.hands[nextP.id].length, nextLacks: s.lacks[nextP.id] || [],
+      minOther: Math.min(...s.players.filter(x => x.id !== p.id).map(x => s.hands[x.id].length))
+    };
+    const ai = UnoAi.create(p.level || s.settings.level);
+    if (s.drew) {                                           // gerade gezogen: spielen oder passen
+      const c = s.drew, rest = hand.filter((x, i) => i !== hand.lastIndexOf(c));
+      if (ai.playDrawn()) return UnoEngine.play(s, p.id, c, UnoCard.isWild(c) ? ai.pickColor(ctx, rest) : undefined);
+      return UnoEngine.pass(s, p.id);
+    }
+    const legal = UnoRules.legal(hand, top, s.color);
+    if (!legal.length) return UnoEngine.draw(s, p.id);
+    const pick = ai.choose(ctx, legal);
+    UnoEngine.play(s, p.id, pick.card, pick.color);
+  }
+}
+
+/* ---------- Computergegner ---------- */
+class UnoAi {
+  static create(level) { return level === 'easy' ? new EasyUnoAi() : level === 'hard' ? new HardUnoAi() : new MediumUnoAi(); }
+  static count(hand, col) { return hand.filter(c => UnoCard.color(c) === col).length; }
+  playDrawn() { return true; }
+  // Wunschfarbe: häufigste Farbe der übrigen Hand (ohne Karten: zufällig)
+  pickColor(ctx, rest) {
+    const best = COLORS.map(c => ({ c, v: UnoAi.count(rest, c) + this.colorBonus(ctx, c) + Math.random() * 0.5 }));
+    return best.sort((a, b) => b.v - a.v)[0].c;
+  }
+  colorBonus(ctx, c) { return 0; }
+  choose(ctx, legal) {
+    const card = legal[Math.floor(Math.random() * legal.length)];
+    return { card, color: UnoCard.isWild(card) ? COLORS[Math.floor(Math.random() * 4)] : undefined };
+  }
+}
+
+/* Leicht: spielt zufällig, nimmt gezogene Karten nicht immer */
+class EasyUnoAi extends UnoAi {
+  playDrawn() { return Math.random() < 0.7; }
+  pickColor(ctx, rest) { return COLORS[Math.floor(Math.random() * 4)]; }
+}
+
+/* Mittel: einfache Faustregeln – schwere Karten zuerst, Joker eher aufheben, Wunschfarbe = häufigste Farbe.
+   Macht gelegentlich Fehler (Zufallszug), damit die Stufen sich spürbar unterscheiden. */
+class MediumUnoAi extends UnoAi {
+  get mistakes() { return 0.65; }                           // Anteil der Zufallszüge
+  score(ctx, card, rest) {
+    if (rest.length === 0) return 1000;                     // letzte Karte: sofort gewinnen
+    let sc = UnoCard.points(card) / 10;
+    if (UnoCard.isWild(card)) sc -= 6;                      // Joker eher aufheben
+    return sc;
+  }
+  choose(ctx, legal) {
+    if (Math.random() < this.mistakes) return super.choose(ctx, legal);   // Fehler: Zufallszug
+    let best = null;
+    for (const card of legal) {
+      const rest = ctx.hand.filter((x, i) => i !== ctx.hand.lastIndexOf(card));
+      const sc = this.score(ctx, card, rest) + Math.random() * 0.3;
+      if (!best || sc > best.sc) best = { sc, card, rest };
+    }
+    return { card: best.card, color: UnoCard.isWild(best.card) ? this.pickColor(ctx, best.rest) : undefined };
+  }
+}
+
+/* Schwer: denkt mit – Joker für den Notfall aufheben, Angriff bei wenigen Karten des Nachfolgers,
+   Farbwechsel zur eigenen stärksten Farbe, und nutzt Farben, die der Nachfolger nicht hatte
+   (beim Ziehen beobachtet) */
+class HardUnoAi extends MediumUnoAi {
+  get mistakes() { return 0; }                              // spielt immer nach der besten Regel
+  colorBonus(ctx, c) { return ctx.nextLacks.includes(c) ? 2.5 : 0; }
+  score(ctx, card, rest) {
+    if (rest.length === 0) return 1000;
+    const k = UnoCard.kind(card), col = UnoCard.color(card);
+    let sc = UnoCard.points(card) / 10;                     // schwere Karten zuerst loswerden
+    if (UnoCard.isWild(card)) sc -= rest.length <= 1 ? -2 : 9;      // Joker aufheben
+    const attack = k === 'skip' || k === 'd2' || k === 'w4' || (k === 'rev' && ctx.n === 2);
+    if (attack && ctx.nextCount <= 2) sc += 10; else if (attack && ctx.nextCount <= 4) sc += 3;
+    if (col && col !== ctx.color) sc += UnoAi.count(rest, col) * 0.8 + this.colorBonus(ctx, col);   // Farbwechsel zur eigenen Stärke
+    else if (col) sc += 1 + this.colorBonus(ctx, col);
+    return sc;
+  }
+}
+</script>
+
+<!-- =====================================================================
+     TEIL 2: KARTENGRAFIK, SPEICHER (Firebase / lokaler Testmodus) UND OBERFLÄCHE
+     ===================================================================== -->
+<script type="module">
+/* ---------------------------------------------------------------------
+   FIREBASE-KONFIGURATION (dasselbe Projekt wie bei Wizard).
+   Solange apiKey mit "DEIN" beginnt, läuft die App im Testmodus (nur auf diesem Gerät).
+   --------------------------------------------------------------------- */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD9TxuIc5MH_uCiDbFJPOKAFd8X-94fJis",
+  authDomain: "games-9132a.firebaseapp.com",
+  projectId: "games-9132a",
+  storageBucket: "games-9132a.firebasestorage.app",
+  messagingSenderId: "228369879520",
+  appId: "1:228369879520:web:a086494f28510315ff9b85"
+};
+/* Uno nutzt dieselbe Firestore-Sammlung wie Wizard, damit die vorhandene Regel genügt (keine Änderung in Firebase nötig).
+   Spiele werden unter "uno-CODE" gespeichert, die Bestenliste unter "_bestenliste_uno". */
+const COLLECTION = 'wizard_games';
+const DOC_PREFIX = 'uno-';
+const RANK_DOC = '_bestenliste_uno';
+const USE_FIREBASE = !FIREBASE_CONFIG.apiKey.startsWith('DEIN');
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clean = o => JSON.parse(JSON.stringify(o));           // entfernt undefined (Firestore mag das nicht)
+
+/* ---------- Kartengrafik (eigene SVG-Motive, rein dekorativ) ---------- */
+class UnoArt {
+  static quadrants() {                                      // Farbkreis aus vier Vierteln
+    return '<svg viewBox="0 0 24 24"><path d="M12 12V2A10 10 0 0 1 22 12z" fill="#ea5148"/><path d="M12 12H22A10 10 0 0 1 12 22z" fill="#5592f0"/>' +
+           '<path d="M12 12V22A10 10 0 0 1 2 12z" fill="#4cbc6a"/><path d="M12 12H2A10 10 0 0 1 12 2z" fill="#f6c93a"/>' +
+           '<circle cx="12" cy="12" r="10" fill="none" stroke="#fff" stroke-width="1.5"/></svg>';
+  }
+  static symbol(kind, num) {
+    const line = 'fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"';
+    if (kind === 'num')  return String(num);
+    if (kind === 'skip') return `<svg viewBox="0 0 24 24" ${line}><circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/></svg>`;
+    if (kind === 'rev')  return `<svg viewBox="0 0 24 24" ${line}><path d="M4 9h13"/><path d="M13 5l4 4-4 4"/><path d="M20 15H7"/><path d="M11 11l-4 4 4 4"/></svg>`;
+    if (kind === 'd2')   return '+2';
+    return UnoArt.quadrants();
+  }
+  static corner(kind, num) { return kind === 'num' ? num : kind === 'd2' ? '+2' : kind === 'skip' ? '⊘' : kind === 'rev' ? '⇄' : kind === 'w4' ? '+4' : '✦'; }
+  // Karte als HTML (clickable = false: Karte auf dem Tisch)
+  static html(code, extra = '', clickable = true) {
+    const col = UnoCard.color(code), k = UnoCard.kind(code), num = UnoCard.num(code);
+    const act = clickable ? ' data-act="card"' : '';
+    let mid = UnoArt.symbol(k, num);
+    if (k === 'w4') mid = UnoArt.quadrants().replace('<svg', '<svg style="opacity:.9"') ;
+    const over = k === 'w4' ? '<span style="position:absolute;z-index:3;font-size:calc(var(--cw,52px)*.34);text-shadow:0 2px 4px #000">+4</span>' : '';
+    const c = UnoArt.corner(k, num);
+    return `<div class="ucard ${col || 'W'} ${extra}"${act} data-val="${code}"><span class="mid">${mid}</span>${over}` +
+           `<span class="cn">${c}</span><span class="cn2">${c}</span></div>`;
+  }
+  // Kartenrücken (Nachziehstapel)
+  static back(extra = '') {
+    return `<div class="ucard back ${extra}"><span class="mid">${UnoArt.quadrants()}</span></div>`;
+  }
+}
+
+/* ---------- Speicher-Basisklasse ----------
+   Schnittstelle: init(), create(hostId, name), act(code, fn), subscribe(code, cb), peek(code),
+   loadResults(), recordResult(entry). act führt fn(state) atomar aus; gibt fn false zurück, wird nichts gespeichert. */
+class GameStore {
+  static newCode() {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';        // ohne verwechselbare Zeichen
+    return Array.from({ length: 5 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
+  }
+  async create(hostId, name) {
+    for (let i = 0; i < 10; i++) {
+      const code = GameStore.newCode();
+      if (!(await this.exists(code))) { await this.save(code, UnoEngine.create(code, hostId, name)); return code; }
+    }
+    throw new Error('Konnte keinen freien Code erzeugen.');
+  }
+}
+
+/* ---------- Firebase (Mehrspieler) ---------- */
+class FirebaseStore extends GameStore {
+  constructor(cfg) { super(); this.cfg = cfg; }
+  async init() {
+    const [appM, fsM, authM] = await Promise.all([
+      import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js'), import(SDK + 'firebase-auth.js')
+    ]);
+    this.fs = fsM;
+    const app = appM.initializeApp(this.cfg);
+    this.db = fsM.getFirestore(app);
+    try {                                                   // anonyme Anmeldung -> stabile Nutzer-ID
+      const auth = authM.getAuth(app);
+      this.uid = (await authM.signInAnonymously(auth)).user.uid;
+    } catch (e) {
+      const hints = {
+        'auth/operation-not-allowed': 'Anonyme Anmeldung ist in Firebase nicht aktiviert (Authentication → Anmeldemethode → Anonym).',
+        'auth/configuration-not-found': 'Authentication ist im Firebase-Projekt noch nicht eingerichtet.',
+        'auth/invalid-api-key': 'Der apiKey in FIREBASE_CONFIG ist ungültig.'
+      };
+      throw new Error('Anmeldung fehlgeschlagen: ' + (hints[e.code] || e.code || e.message));
+    }
+    return this.uid;
+  }
+  ref(code) { return this.fs.doc(this.db, COLLECTION, DOC_PREFIX + code); }
+  rankRef() { return this.fs.doc(this.db, COLLECTION, RANK_DOC); }
+  friendly(e) {
+    if (e && e.code === 'permission-denied') return 'Keine Berechtigung – bitte Firestore-Regeln prüfen.';
+    return e && e.message ? e.message : 'Verbindungsfehler';
+  }
+  async exists(code) {
+    try { return (await this.fs.getDoc(this.ref(code))).exists(); } catch (e) { throw new Error(this.friendly(e)); }
+  }
+  async save(code, state) {
+    try { await this.fs.setDoc(this.ref(code), clean(state)); } catch (e) { throw new Error(this.friendly(e)); }
+  }
+  async peek(code) {                                        // Spielstand lesen, ohne beizutreten
+    try { const d = await this.fs.getDoc(this.ref(code)); return d.exists() ? d.data() : null; } catch (e) { return null; }
+  }
+  async act(code, fn) {
+    try {
+      await this.fs.runTransaction(this.db, async tx => {
+        const snap = await tx.get(this.ref(code));
+        if (!snap.exists()) throw new Error('Spiel nicht gefunden.');
+        const s = snap.data();
+        if (fn(s) === false) return;
+        UnoEngine.touch(s);
+        tx.set(this.ref(code), clean(s));
+      });
+    } catch (e) { throw new Error(this.friendly(e)); }
+  }
+  subscribe(code, cb) {
+    return this.fs.onSnapshot(this.ref(code), snap => cb(snap.exists() ? snap.data() : null),
+      e => console.warn('Snapshot-Fehler', e));
+  }
+  async loadResults() {
+    try { const d = await this.fs.getDoc(this.rankRef()); return d.exists() ? (d.data().entries || []) : []; }
+    catch (e) { throw new Error(this.friendly(e)); }
+  }
+  async recordResult(entry) {
+    try {
+      await this.fs.runTransaction(this.db, async tx => {
+        const snap = await tx.get(this.rankRef());
+        const entries = snap.exists() ? (snap.data().entries || []) : [];
+        if (UnoRanking.add(entries, entry)) tx.set(this.rankRef(), clean({ entries }));   // doppelte Meldungen werden ignoriert
+      });
+    } catch (e) { throw new Error(this.friendly(e)); }
+  }
+}
+
+/* ---------- Lokaler Testmodus (ohne Firebase, nur dieses Gerät) ---------- */
+class LocalStore extends GameStore {
+  constructor() { super(); this.listeners = {}; }
+  async init() {
+    let id = localStorage.getItem('wizard.localid');
+    if (!id) { id = 'u' + Math.random().toString(36).slice(2, 12); localStorage.setItem('wizard.localid', id); }
+    return id;
+  }
+  key(code) { return 'uno.local.' + code; }
+  read(code) { const r = localStorage.getItem(this.key(code)); return r ? JSON.parse(r) : null; }
+  async exists(code) { return !!this.read(code); }
+  async peek(code) { return this.read(code); }
+  async save(code, state) { localStorage.setItem(this.key(code), JSON.stringify(state)); this.emit(code); }
+  emit(code) { (this.listeners[code] || []).forEach(cb => cb(this.read(code))); }
+  async act(code, fn) {
+    const s = this.read(code);
+    if (!s) throw new Error('Spiel nicht gefunden.');
+    if (fn(s) === false) return;
+    UnoEngine.touch(s);
+    await this.save(code, s);
+  }
+  subscribe(code, cb) {
+    (this.listeners[code] = this.listeners[code] || []).push(cb);
+    setTimeout(() => cb(this.read(code)), 0);
+    return () => { this.listeners[code] = this.listeners[code].filter(x => x !== cb); };
+  }
+  async loadResults() { return JSON.parse(localStorage.getItem('uno.local._ranking') || '[]'); }
+  async recordResult(entry) {
+    const list = await this.loadResults();
+    if (UnoRanking.add(list, entry)) localStorage.setItem('uno.local._ranking', JSON.stringify(list));
+  }
+}
+
+/* ---------- Oberfläche ---------- */
+class App {
+  constructor(store) {
+    this.store = store;
+    this.root = document.getElementById('app');
+    this.s = null; this.code = null; this.me = null;
+    this.name = localStorage.getItem('uno.name') || localStorage.getItem('wizard.name') || '';
+    this.selected = null;             // angetippte Karte (zweites Tippen spielt sie aus)
+    this.pickCard = null;             // Joker, für den gerade die Farbe gewählt wird
+    this.menu = null;                 // null | 'menu' | 'board'
+    this.stuck = false;               // zeigt "Host übernehmen"-Hinweis
+    this.recordedId = null;           // zuletzt gemeldetes Spiel (Bestenliste)
+    this.unsub = null; this.botTimer = null; this.stuckTimer = null;
+    this.root.addEventListener('click', e => this.onClick(e));
+    document.getElementById('rank').addEventListener('click', e => this.onClick(e));   // Bestenliste liegt außerhalb von #app
+  }
+
+  /* ----- Start ----- */
+  async boot() {
+    try { this.me = await this.store.init(); }
+    catch (e) { this.root.innerHTML = `<div class="home"><h1>Fehler</h1><p class="sub">${esc(e.message)}</p></div>`; return; }
+    const saved = localStorage.getItem('uno.code');         // Code wurde schon einmal eingegeben
+    if (saved && this.name) { await this.enter(saved, true); if (this.s) return; }
+    this.renderHome();
+  }
+  async enter(code, silent = false) {
+    try {
+      await this.store.act(code, s => UnoEngine.join(s, this.me, this.name));
+    } catch (e) {
+      if (silent) localStorage.removeItem('uno.code');
+      this.toast(e.message); return false;
+    }
+    localStorage.setItem('uno.code', code);
+    this.remember(code);
+    this.code = code;
+    this.unsub = this.store.subscribe(code, s => this.onState(s));
+    return true;
+  }
+  leaveLocal() {
+    if (this.unsub) this.unsub();
+    clearTimeout(this.botTimer); clearTimeout(this.stuckTimer);
+    localStorage.removeItem('uno.code');
+    this.s = null; this.code = null; this.menu = null; this.selected = null; this.pickCard = null;
+    this.renderHome();
+  }
+
+  /* ----- Zustandsänderung aus dem Speicher ----- */
+  onState(s) {
+    if (!s) { this.toast('Spiel existiert nicht mehr.'); this.leaveLocal(); return; }
+    this.s = s; this.stuck = false;
+    const mine = s.hands && s.hands[this.me];
+    if (this.selected && !(mine && mine.includes(this.selected))) this.selected = null;
+    if (this.pickCard && !(s.phase === 'playing' && s.players[s.turn].id === this.me)) this.pickCard = null;
+    this.render();
+    this.schedule();
+    if (s.phase === 'finished') this.recordFinished();
+  }
+  // Ergebnis in die Bestenliste eintragen (jedes Gerät meldet, doppelte Einträge werden ignoriert)
+  async recordFinished() {
+    const s = this.s, id = `${s.code}-${s.startedAt || s.createdAt}`;
+    if (this.recordedId === id) return;
+    this.recordedId = id;
+    try { await this.store.recordResult(UnoRanking.entryFrom(s)); }
+    catch (e) { this.recordedId = null; console.warn('Ergebnis nicht gespeichert', e); }
+  }
+  // Computerzüge treibt der Host an
+  schedule() {
+    clearTimeout(this.botTimer); clearTimeout(this.stuckTimer);
+    const s = this.s;
+    if (s.paused) return;                                   // pausiert: keine Computerzüge
+    if (!(s.phase === 'playing' && s.players[s.turn].bot)) return;
+    const seq = s.seq;
+    if (s.hostId === this.me) {
+      this.botTimer = setTimeout(() => this.driverStep(seq), 1100);
+    } else {
+      this.stuckTimer = setTimeout(() => {                  // Host evtl. offline
+        if (this.s && this.s.seq === seq) { this.stuck = true; this.render(); }
+      }, 9000);
+    }
+  }
+  async driverStep(seq) {
+    try {
+      await this.store.act(this.code, s => {
+        if (s.seq !== seq || s.paused) return false;        // inzwischen weitergespielt oder pausiert
+        UnoEngine.botMove(s);
+      });
+    } catch (e) { console.warn(e); }
+  }
+  async act(fn) {
+    try { await this.store.act(this.code, fn); } catch (e) { this.toast(e.message || 'Fehler'); }
+  }
+
+  /* ----- Klicks (Event-Delegation über data-act) ----- */
+  onClick(e) {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    const fn = this['do_' + el.dataset.act];
+    if (fn) fn.call(this, el.dataset.val, el);
+  }
+  readName() {
+    const v = (document.getElementById('name').value || '').trim().slice(0, 14);
+    if (!v) { this.toast('Bitte zuerst einen Namen eingeben.'); return null; }
+    this.name = v; localStorage.setItem('uno.name', v); localStorage.setItem('wizard.name', v);
+    return v;
+  }
+  async do_new() {
+    const name = this.readName(); if (!name) return;
+    try { const code = await this.store.create(this.me, name); await this.enter(code); }
+    catch (e) { this.toast(e.message); }
+  }
+  async do_join() {
+    const name = this.readName(); if (!name) return;
+    const code = (document.getElementById('code').value || '').trim().toUpperCase();
+    if (code.length !== 5) { this.toast('Der Code hat 5 Zeichen.'); return; }
+    await this.enter(code);
+  }
+  do_level(v)  { this.act(s => UnoEngine.setSetting(s, this.me, 'level', v)); }
+  do_total(v)  { this.act(s => UnoEngine.setSetting(s, this.me, 'total', parseInt(v, 10))); }
+  do_target(v) { this.act(s => UnoEngine.setSetting(s, this.me, 'target', parseInt(v, 10))); }
+  do_start()   { this.act(s => UnoEngine.start(s, this.me)); }
+  do_lobby()   { this.act(s => UnoEngine.backToLobby(s, this.me)); }
+  do_takeover(){ this.stuck = false; this.act(s => { s.hostId = this.me; }); }
+  do_pause()   { this.menu = null; this.act(s => UnoEngine.pause(s, this.me)); }
+  do_resume()  { this.act(s => UnoEngine.resume(s, this.me)); }
+  do_next()    {                                           // nächste Runde / Endergebnis
+    const seq = this.s.seq;
+    this.act(s => { if (s.seq !== seq) return false; UnoEngine.nextRound(s); });
+  }
+  isMyTurn() { const s = this.s; return s.phase === 'playing' && !s.paused && s.players[s.turn].id === this.me; }
+  do_card(code) {
+    const s = this.s;
+    if (!this.isMyTurn()) return;
+    const hand = s.hands[this.me], top = s.discard[s.discard.length - 1];
+    if (!UnoRules.canPlay(code, hand, top, s.color) || (s.drew && code !== s.drew)) {
+      this.toast(s.drew ? 'Nach dem Ziehen nur die gezogene Karte.' : code === 'F' ? 'Farbwahl +4 geht nur ohne passende Farbe.' : 'Die Karte passt nicht.'); return;
+    }
+    if (this.selected !== code) { this.selected = code; this.render(); return; }   // 1. Tippen: auswählen
+    this.selected = null;                                                          // 2. Tippen: ausspielen
+    if (UnoCard.isWild(code)) { this.pickCard = code; this.render(); return; }     // Joker: erst Farbe wählen
+    this.act(st => UnoEngine.play(st, this.me, code));
+  }
+  do_color(v) {
+    const code = this.pickCard; this.pickCard = null;
+    if (code) this.act(st => UnoEngine.play(st, this.me, code, v));
+  }
+  do_cancel() { this.pickCard = null; this.render(); }
+  do_draw() {
+    if (!this.isMyTurn()) { this.toast('Du bist nicht am Zug.'); return; }
+    this.act(st => UnoEngine.draw(st, this.me));
+  }
+  do_passen() { this.act(st => UnoEngine.pass(st, this.me)); }
+  do_menu()  { this.menu = 'menu'; this.render(); }
+  do_board() { this.menu = 'board'; this.render(); }
+  do_close() { this.menu = null; this.render(); }
+  async do_leave() {
+    if (this.s && this.s.phase === 'lobby') { try { await this.store.act(this.code, s => UnoEngine.leave(s, this.me)); } catch (e) {} }
+    this.leaveLocal();
+  }
+  do_share() {
+    const url = location.origin + location.pathname + '?code=' + this.code;
+    const text = 'Uno spielen – Beitrittscode: ' + this.code;
+    if (navigator.share) navigator.share({ title: 'Uno', text, url }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(() => this.toast('Code kopiert'));
+  }
+  toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  /* ----- Gemerkte Spiele (nur auf diesem Gerät): so findest du pausierte Spiele wieder ----- */
+  games()        { try { return JSON.parse(localStorage.getItem('uno.games') || '[]'); } catch (e) { return []; } }
+  remember(code) { const l = this.games().filter(g => g.code !== code); l.unshift({ code, ts: Date.now() }); localStorage.setItem('uno.games', JSON.stringify(l.slice(0, 8))); }
+  forget(code)   { localStorage.setItem('uno.games', JSON.stringify(this.games().filter(g => g.code !== code))); }
+  do_open(code)   { if (this.readName()) this.enter(code); }
+  do_forget(code) { this.forget(code); this.renderHome(); }
+
+  /* ----- Bestenliste ----- */
+  async do_ranking() {
+    this.rankTab = 'table'; this.rankList = null; this.showRank();
+    try { this.rankList = await this.store.loadResults(); } catch (e) { this.rankList = []; this.toast(e.message); }
+    this.showRank();
+  }
+  do_rtab(v)  { this.rankTab = v; this.showRank(); }
+  do_rclose() { document.getElementById('rank').innerHTML = ''; }
+  showRank() {
+    const list = this.rankList, me = (this.name || '').toLowerCase();
+    const fmt = t => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    let body;
+    if (!list) body = '<p class="hint">Lade …</p>';
+    else if (!list.length) body = '<p class="hint">Noch keine beendeten Spiele. Sobald ein Spiel bis zum Ende gespielt wurde, erscheint es hier.</p>';
+    else if (this.rankTab === 'games') {
+      body = list.slice(0, 30).map(e => `<div style="padding:8px 0;border-bottom:1px solid #ffffff20">
+        <div class="hint">${fmt(e.date)} · ${e.target ? 'bis ' + e.target + ' Punkte' : 'eine Runde'} · ${e.rounds} Runde${e.rounds === 1 ? '' : 'n'} · Computer: ${LEVELS[e.level] || '–'}</div>
+        <div>${e.players.map((p, i) => `${i === 0 ? '🥇 ' : ''}${esc(p.name)}${p.bot ? ' 🤖' : ''} <b>${p.pts}</b>`).join(' · ')}</div></div>`).join('');
+    } else {
+      const rows = UnoRanking.table(list).map((r, i) => `<tr class="${r.name.toLowerCase() === me ? 'first' : ''}">
+        <td>${i + 1}. ${esc(r.name)}</td><td>${r.games}</td><td>${r.wins}</td><td>${Math.round(r.quote * 100)} %</td></tr>`).join('');
+      body = `<table><tr><th>Name</th><th>Spiele</th><th>Siege</th><th>Quote</th></tr>${rows}</table>
+        <p class="hint">Gewertet werden nur beendete Spiele, Zuordnung über den Namen. Computerspieler sind nicht in der Rangliste.</p>`;
+    }
+    document.getElementById('rank').innerHTML = `<div class="overlay"><div class="panel"><h2>🏆 Bestenliste Uno</h2>
+      <div class="seg" style="margin-bottom:10px">
+        <button class="${this.rankTab === 'table' ? 'on' : ''}" data-act="rtab" data-val="table">Rangliste</button>
+        <button class="${this.rankTab === 'games' ? 'on' : ''}" data-act="rtab" data-val="games">Spiele</button></div>
+      ${body}<button class="btn primary" data-act="rclose">Schließen</button></div></div>`;
+  }
+
+  /* ----- Rendering ----- */
+  render() {
+    if (!this.s) return this.renderHome();
+    if (this.s.phase === 'lobby') return this.renderLobby();
+    return this.renderGame();
+  }
+
+  // Liste der gemerkten Spiele; Runde und Pausenstatus werden nachgeladen
+  savedHtml() {
+    const list = this.games();
+    if (!list.length) return '';
+    setTimeout(() => list.forEach(g => this.store.peek(g.code).then(st => {
+      const el = document.getElementById('gi-' + g.code); if (!el) return;
+      el.textContent = !st ? 'nicht mehr vorhanden' : (st.phase === 'lobby' ? 'Lobby' : st.phase === 'finished' ? 'beendet'
+        : `Runde ${st.round}`) + (st.paused ? ' · pausiert' : '');
+    })), 0);
+    return `<h3 style="margin:20px 0 6px">Meine Spiele</h3><ul class="plist">` + list.map(g => `<li>
+      <div style="flex:1"><b style="letter-spacing:2px">${esc(g.code)}</b><div class="hint" id="gi-${esc(g.code)}">…</div></div>
+      <button class="btn small primary" data-act="open" data-val="${esc(g.code)}">Fortsetzen</button>
+      <button class="btn small" data-act="forget" data-val="${esc(g.code)}">✕</button></li>`).join('') + '</ul>';
+  }
+
+  renderHome() {
+    const prefill = new URLSearchParams(location.search).get('code') || '';
+    this.root.innerHTML = `
+      <div class="home">
+        <a class="back" href="./">← Alle Spiele</a>
+        <h1>Uno</h1>
+        <p class="sub">Das Kartenspiel für 2–6 Spieler</p>
+        <label>Dein Name</label>
+        <input id="name" class="field" maxlength="14" placeholder="Name" value="${esc(this.name)}">
+        <button class="btn primary" data-act="new">Neues Spiel erstellen</button>
+        <div class="or">oder mit Code beitreten</div>
+        <input id="code" class="field" maxlength="5" placeholder="Beitrittscode" autocapitalize="characters"
+               autocomplete="off" value="${esc(prefill.toUpperCase())}" style="text-transform:uppercase;letter-spacing:4px;text-align:center">
+        <button class="btn" data-act="join">Beitreten</button>
+        ${this.savedHtml()}
+        <button class="btn" style="margin-top:14px" data-act="ranking">🏆 Bestenliste</button>
+        <p class="hint" style="margin-top:18px">Allein spielen: Spiel erstellen und starten – fehlende Mitspieler übernimmt der Computer.
+        Der Code wird gespeichert, du musst ihn nur einmal eingeben.</p>
+        ${USE_FIREBASE ? '' : '<p class="hint" style="color:#ffb74d">Testmodus: Firebase ist noch nicht eingetragen – das Spiel läuft nur auf diesem Gerät.</p>'}
+      </div>`;
+  }
+
+  renderLobby() {
+    const s = this.s, isHost = s.hostId === this.me;
+    const humans = s.players.length;
+    const total = Math.min(6, Math.max(2, s.settings.total, humans));
+    const seg = (act, opts, cur) => `<div class="seg ${isHost ? '' : 'off'}">` +
+      opts.map(([v, l]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-act="${act}" data-val="${v}">${l}</button>`).join('') + '</div>';
+    const target = s.settings.target || 0;
+    this.root.innerHTML = `
+      <div class="lobby">
+        <div class="codebox">Beitrittscode<b class="code">${esc(s.code)}</b>
+          <button class="btn small" data-act="share">Code teilen</button></div>
+        <h3 style="margin:0">Spieler (${humans})</h3>
+        <ul class="plist">${s.players.map(p => `<li><span class="dot" style="--pc:${p.color}"></span>${esc(p.name)}
+          ${p.id === s.hostId ? '<span class="hint">· Host</span>' : ''}${p.id === this.me ? '<span class="hint">· du</span>' : ''}</li>`).join('')}</ul>
+        <div class="setting">Schwierigkeit der Computerspieler</div>
+        ${seg('level', Object.entries(LEVELS), s.settings.level)}
+        <div class="setting">Spieler insgesamt</div>
+        ${seg('total', [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']], s.settings.total)}
+        <div class="setting">Spielende</div>
+        ${seg('target', [[0, '1 Runde'], [100, '100'], [250, '250'], [500, '500']], target)}
+        <p class="hint" style="margin-top:12px">${humans} Mensch${humans === 1 ? '' : 'en'} + ${total - humans} Computer (${LEVELS[s.settings.level]}) ·
+          ${target ? 'bis ' + target + ' Punkte' : 'eine Runde'}</p>
+        ${isHost ? '<button class="btn primary" data-act="start">Spiel starten</button>'
+                 : '<p class="hint" style="text-align:center">Warte, bis der Host das Spiel startet …</p>'}
+        <button class="btn" style="margin-top:8px" data-act="leave">Verlassen</button>
+      </div>`;
+  }
+
+  statusText() {
+    const s = this.s, actor = s.players[s.turn];
+    if (s.phase !== 'playing') return '';
+    if (actor.id === this.me) return s.drew ? 'Gezogene Karte spielen oder passen' : 'Du bist dran – Karte antippen, nochmal tippen = ausspielen';
+    return `${actor.name} ist am Zug …`;
+  }
+
+  renderGame() {
+    const s = this.s, n = s.players.length, me = this.me;
+    const inGame = UnoEngine.idx(s, me) >= 0;
+    const myTurn = this.isMyTurn();
+    const hand = inGame ? UnoDeck.sortHand(s.hands[me] || []) : [];
+    const top = s.discard[s.discard.length - 1];
+    const legal = myTurn ? UnoRules.legal(hand, top, s.color).filter(c => !s.drew || c === s.drew) : [];
+    // Kartenbreite: bis 7 Karten eine Reihe, darüber zwei Reihen; passt sich der Bildschirmbreite an
+    const avail = Math.min(window.innerWidth, 460) - 20;
+    const handCols = Math.max(1, hand.length <= 7 ? hand.length : Math.ceil(hand.length / 2));
+    const cw = Math.max(30, Math.min(58, Math.floor((avail - (handCols - 1) * 4) / handCols)));
+
+    const cols = n <= 4 ? n : 3;
+    const players = s.players.map((p, i) => {
+      const cnt = s.hands[p.id].length;
+      return `<div class="pl ${s.turn === i && s.phase === 'playing' ? 'turn' : ''} ${cnt === 1 ? 'uno' : ''}" style="--pc:${p.color}">
+        <div class="pn">${esc(p.name)}${p.bot ? ' 🤖' : ''}</div>
+        <div class="ps">${cnt === 1 ? '<b>UNO!</b>' : cnt + ' Karten'}</div>
+        <div class="ps">${s.scores[p.id]} Punkte</div></div>`;
+    }).join('');
+
+    let actions = '';
+    if (myTurn && s.drew) actions = '<button class="btn small" data-act="passen">Passen</button>';
+    const handHtml = hand.map(c => UnoArt.html(c, (myTurn && !legal.includes(c) ? 'dim ' : '') + (this.selected === c ? 'sel' : ''))).join('');
+    const colorVar = { R: 'var(--R)', Y: 'var(--Y)', G: 'var(--G)', B: 'var(--B)' }[s.color];
+
+    this.root.innerHTML = `
+      <div class="top">
+        <div class="round">Runde ${s.round}${s.settings.target ? ' · Ziel ' + s.settings.target : ''}</div>
+        <div class="dir" title="Spielrichtung">${s.dir === 1 ? '↻' : '↺'}</div>
+        <button class="iconbtn" data-act="menu">☰</button>
+      </div>
+      <div class="players" style="grid-template-columns:repeat(${cols},1fr)">${players}</div>
+      ${this.stuck ? '<div class="banner"><span>Computer hängt? Der Host ist evtl. offline.</span><button class="btn small primary" data-act="takeover">Host übernehmen</button></div>' : ''}
+      <div class="status">${esc(this.statusText())}</div>
+      <div class="last">${esc(s.msg || '')}</div>
+      <div class="table">
+        <div class="pilebox ${myTurn && !s.drew ? 'active' : ''}" data-act="draw">${UnoArt.back()}<div style="margin-top:4px">Ziehen · ${s.draw.length}</div></div>
+        <div class="pilebox">${UnoArt.html(top, '', false)}<div style="margin-top:4px">Ablage</div></div>
+        <div class="pilebox"><div class="cc" style="--cc:${colorVar}"></div>${COLOR_NAME[s.color]}</div>
+      </div>
+      <div class="actions">${actions}</div>
+      <div class="hand" style="--cw:${cw}px">${handHtml}</div>
+      ${this.overlayHtml()}`;
+  }
+
+  /* ----- Overlays: Farbwahl, Pause, Menü, Punktetafel, Rundenende, Endstand ----- */
+  overlayHtml() {
+    const s = this.s;
+    if (s.paused) return this.pausedHtml();
+    if (s.phase === 'finished') return this.finishedHtml();
+    if (s.phase === 'roundEnd') return this.roundEndHtml();
+    if (this.pickCard) return `<div class="overlay"><div class="panel"><h2>Farbe wählen</h2>
+      <div class="colors">${COLORS.map(c => `<button class="${c}" data-act="color" data-val="${c}">${COLOR_NAME[c]}</button>`).join('')}</div>
+      <button class="btn" data-act="cancel">Abbrechen</button></div></div>`;
+    if (this.menu === 'board') return `<div class="overlay"><div class="panel"><h2>Punktetafel</h2>${this.boardTable()}
+      <button class="btn" data-act="menu">Zurück</button></div></div>`;
+    if (this.menu === 'menu') {
+      const isHost = s.hostId === this.me;
+      return `<div class="overlay"><div class="panel"><h2>Menü</h2>
+        <p class="hint">Beitrittscode: <b style="color:var(--gold);letter-spacing:3px">${esc(s.code)}</b> · Computer: ${LEVELS[s.settings.level]}</p>
+        <button class="btn" data-act="board">Punktetafel</button>
+        <button class="btn" data-act="ranking">🏆 Bestenliste</button>
+        <button class="btn" data-act="pause">⏸ Spiel pausieren</button>
+        <button class="btn" data-act="share">Code teilen</button>
+        ${isHost ? '' : '<button class="btn" data-act="takeover">Host übernehmen (Computerzüge steuern)</button>'}
+        <button class="btn" data-act="leave">Zur Startseite (Spiel bleibt gespeichert)</button>
+        <button class="btn primary" data-act="close">Schließen</button></div></div>`;
+    }
+    return '';
+  }
+  pausedHtml() {
+    const s = this.s;
+    return `<div class="overlay"><div class="panel"><h2>⏸ Spiel pausiert</h2>
+      <p class="hint">${esc(s.pausedBy || 'Jemand')} hat das Spiel pausiert. Der Spielstand ist gespeichert – ihr könnt die App schließen und
+      später mit dem Code <b style="color:var(--gold);letter-spacing:3px">${esc(s.code)}</b> weiterspielen (unter „Meine Spiele“ auf der Startseite).</p>
+      <button class="btn primary" data-act="resume">Fortsetzen</button>
+      <button class="btn" data-act="share">Code teilen</button>
+      <button class="btn" data-act="leave">Zur Startseite</button></div></div>`;
+  }
+  roundEndHtml() {
+    const s = this.s, h = s.history[s.history.length - 1];
+    const rows = s.players.slice().sort((a, b) => s.scores[b.id] - s.scores[a.id]).map(p => `<tr class="${p.id === h.winner ? 'first' : ''}">
+      <td>${esc(p.name)}${p.bot ? ' 🤖' : ''}</td><td>${p.id === h.winner ? '🏆' : h.left[p.id]}</td><td><b>${s.scores[p.id]}</b></td></tr>`).join('');
+    const over = UnoEngine.isOver(s);
+    return `<div class="overlay"><div class="panel"><h2>${esc(UnoEngine.name(s, h.winner))} gewinnt Runde ${h.round} (+${h.pts})</h2>
+      <table><tr><th></th><th>Restpunkte</th><th>Gesamt</th></tr>${rows}</table>
+      <button class="btn primary" data-act="next">${over ? 'Endergebnis' : 'Nächste Runde'}</button></div></div>`;
+  }
+  finishedHtml() {
+    const s = this.s, isHost = s.hostId === this.me;
+    const rank = s.players.slice().sort((a, b) => s.scores[b.id] - s.scores[a.id]);
+    const medal = ['🥇', '🥈', '🥉'];
+    const rows = rank.map((p, i) => `<tr class="${i === 0 ? 'first' : ''}"><td>${medal[i] || i + 1 + '.'} ${esc(p.name)}${p.bot ? ' 🤖' : ''}</td><td><b>${s.scores[p.id]}</b></td></tr>`).join('');
+    return `<div class="overlay"><div class="panel"><h2>🏆 ${esc(rank[0].name)} gewinnt!</h2>
+      <table>${rows}</table>
+      <button class="btn" data-act="board">Punktetafel ansehen</button>
+      <button class="btn" data-act="ranking">🏆 Bestenliste</button>
+      ${isHost ? '<button class="btn primary" data-act="lobby">Neues Spiel (zurück zur Lobby)</button>'
+               : '<p class="hint" style="text-align:center">Der Host kann ein neues Spiel starten.</p>'}
+      <button class="btn" data-act="leave">Verlassen</button></div></div>`;
+  }
+  // Punktetafel: pro Runde Sieger und Zwischenstand
+  boardTable() {
+    const s = this.s, cum = {};
+    s.players.forEach(p => { cum[p.id] = 0; });
+    const head = '<tr><th>Rd.</th>' + s.players.map(p => `<th>${esc(p.name)}</th>`).join('') + '</tr>';
+    const body = (s.history || []).map(h => {
+      cum[h.winner] += h.pts;
+      return '<tr><td>' + h.round + '</td>' + s.players.map(p => `<td>${p.id === h.winner ? '🏆 ' : ''}<b>${cum[p.id]}</b></td>`).join('') + '</tr>';
+    }).join('');
+    if (!body) return '<p class="hint">Noch keine Runde beendet.</p>';
+    return `<table>${head}${body}</table>`;
+  }
+}
+
+/* ---------- Start ---------- */
+const store = USE_FIREBASE ? new FirebaseStore(FIREBASE_CONFIG) : new LocalStore();
+// Sichtbare Höhe merken (iOS: 100dvh stimmt im Vollbildmodus nicht immer)
+const fitHeight = () => document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
+fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', fitHeight);
+new App(store).boot();
+</script>
+</body>
+</html>
