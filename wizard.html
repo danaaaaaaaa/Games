@@ -400,7 +400,7 @@ class Engine {
   static backToLobby(s, pid) {
     if (pid !== s.hostId) throw new Error('Nur der Host kann das.');
     s.players = s.players.filter(p => !p.bot);
-    for (const k of ['hands', 'bids', 'tricksWon', 'trick', 'played', 'history', 'trump', 'trumpCard', 'turn', 'trickWinner', 'round', 'dealer', 'totalRounds', 'paused', 'pausedBy', 'startedAt'])
+    for (const k of ['hands', 'bids', 'tricksWon', 'trick', 'played', 'history', 'trump', 'trumpCard', 'turn', 'trickWinner', 'round', 'dealer', 'totalRounds', 'paused', 'pausedBy', 'startedAt', 'voids'])
       delete s[k];
     s.phase = 'lobby'; s.msg = '';
   }
@@ -418,7 +418,7 @@ class Engine {
   // Spieler-ID ersetzen (Wiedereintritt mit neuer ID)
   static renameId(s, oldId, newId) {
     s.players.forEach(p => { if (p.id === oldId) p.id = newId; });
-    for (const k of ['hands', 'bids', 'tricksWon'])
+    for (const k of ['hands', 'bids', 'tricksWon', 'voids'])
       if (s[k] && oldId in s[k]) { s[k][newId] = s[k][oldId]; delete s[k][oldId]; }
     (s.trick || []).forEach(t => { if (t.p === oldId) t.p = newId; });
     (s.history || []).forEach(h => { if (oldId in h.rows) { h.rows[newId] = h.rows[oldId]; delete h.rows[oldId]; } });
@@ -438,6 +438,7 @@ class Engine {
     });
     s.trumpCard = deck.length ? deck.shift() : null;       // letzte Runde: keine Trumpfkarte
     s.trump = null; s.trick = []; s.played = []; s.trickWinner = null; s.msg = '';
+    s.voids = {}; s.players.forEach(p => { s.voids[p.id] = []; });   // Farben, die ein Spieler nicht mehr hat
     s.phase = 'bidding';
     s.turn = (s.dealer + 1) % n;
     if (s.trumpCard) {
@@ -462,6 +463,10 @@ class Engine {
     const hand = s.hands[pid];
     if (!hand.includes(card)) throw new Error('Diese Karte hast du nicht.');
     if (!Rules.legalCards(hand, s.trick).includes(card)) throw new Error('Du musst Farbe bekennen.');
+    // Wer eine andere Farbe als die angespielte legt (kein Zauberer/Narr), hat die angespielte Farbe nicht mehr
+    const lead = Rules.leadSuit(s.trick), cs = Card.suit(card);
+    s.voids = s.voids || {}; s.voids[pid] = s.voids[pid] || [];
+    if (lead && cs && cs !== lead && !s.voids[pid].includes(lead)) s.voids[pid].push(lead);
     hand.splice(hand.indexOf(card), 1);
     s.trick.push({ p: pid, c: card });
     s.played.push(card);
@@ -510,7 +515,10 @@ class Engine {
     return {
       hand, trick: s.trick, trump: s.trump, trumpCard: s.trumpCard, played: s.played,
       n: s.players.length, round: s.round, myBid: s.bids[pid], myWon: s.tricksWon[pid],
-      legal: Rules.legalCards(hand, s.trick)
+      legal: Rules.legalCards(hand, s.trick),
+      // zusätzlich für die Simulation des schweren Computers
+      me: pid, order: s.players.map(p => p.id), turnIdx: s.turn, leaderIdx: (s.dealer + 1) % s.players.length,
+      bids: s.bids, won: s.tricksWon, voids: s.voids || {}
     };
   }
   // Führt den Zug des aktuell aktiven Computerspielers aus
@@ -551,6 +559,19 @@ class AiPlayer {
     const t = ctx.trick.concat([{ p: '?', c }]);
     return Rules.winnerIndex(t, ctx.trump) === t.length - 1;
   }
+  // Erwartete Stiche einer Hand nach Faustregeln (Zauberer, hohe Karten, Trumpf)
+  static estimateHand(hand, trump, n) {
+    const f = AiPlayer.clamp(4 / n, 0.7, 1.3);               // weniger Mitspieler = bessere Chancen
+    let wiz = 0, rest = 0;
+    for (const c of hand) {
+      if (Card.isWizard(c)) { wiz++; continue; }
+      const s = Card.suit(c); if (!s) continue;
+      const v = Card.value(c);
+      if (s === trump) rest += v >= 12 ? 0.9 : v >= 9 ? 0.65 : v >= 6 ? 0.4 : 0.2;
+      else rest += v === 13 ? 0.5 : v === 12 ? 0.3 : v === 11 ? 0.15 : 0;
+    }
+    return wiz + rest * f;
+  }
   bid(ctx)  { return 0; }
   play(ctx) { return ctx.legal[0]; }
 }
@@ -566,18 +587,7 @@ class EasyAi extends AiPlayer {
 
 /* Mittel: schätzt die Hand nach Faustregeln, spielt zielorientiert */
 class MediumAi extends AiPlayer {
-  estimate(ctx) {
-    const f = AiPlayer.clamp(4 / ctx.n, 0.7, 1.3);         // weniger Mitspieler = bessere Chancen
-    let wiz = 0, rest = 0;
-    for (const c of ctx.hand) {
-      if (Card.isWizard(c)) { wiz++; continue; }
-      const s = Card.suit(c); if (!s) continue;
-      const v = Card.value(c);
-      if (s === ctx.trump) rest += v >= 12 ? 0.9 : v >= 9 ? 0.65 : v >= 6 ? 0.4 : 0.2;
-      else rest += v === 13 ? 0.5 : v === 12 ? 0.3 : v === 11 ? 0.15 : 0;
-    }
-    return wiz + rest * f;
-  }
+  estimate(ctx) { return AiPlayer.estimateHand(ctx.hand, ctx.trump, ctx.n); }
   bid(ctx) { return AiPlayer.clamp(Math.round(this.estimate(ctx)), 0, ctx.round); }
 
   play(ctx) {
@@ -606,7 +616,83 @@ class MediumAi extends AiPlayer {
   }
 }
 
-/* Schwer: zählt Karten mit und rechnet Gewinnwahrscheinlichkeiten */
+/* ---------- Simulation für den schweren Computergegner ----------
+   Der schwere Computer "würfelt" viele mögliche Verteilungen der unbekannten Karten auf die Gegner
+   (unter Beachtung von Farben, die einzelne Gegner nachweislich nicht mehr haben), spielt die Runde damit
+   durch und wählt, was im Durchschnitt die meisten Punkte bringt (Monte-Carlo-Simulation). */
+class Sim {
+  static cost(c, trump) {
+    if (Card.isWizard(c)) return 100;
+    if (Card.isJester(c)) return -1;
+    return Card.suit(c) === trump ? 50 + Card.value(c) : Card.value(c);
+  }
+  // Schnelle Standardstrategie, nach der alle Spieler in der Simulation spielen
+  static policy(hand, trick, trump, need) {
+    const legal = Rules.legalCards(hand, trick);
+    if (legal.length === 1) return legal[0];
+    const cheap = (a, b) => Sim.cost(a, trump) - Sim.cost(b, trump);
+    const wins = c => {
+      if (Card.isJester(c)) return false;
+      const t = trick.concat([{ p: '?', c }]);
+      return Rules.winnerIndex(t, trump) === t.length - 1;
+    };
+    if (need > 0) {                                          // Ziel: Stich gewinnen
+      if (trick.length === 0) {
+        const wiz = legal.find(Card.isWizard);
+        if (wiz && need >= hand.length) return wiz;
+        const strong = legal.filter(c => !Card.isWizard(c) && !Card.isJester(c)).sort(cheap);
+        return strong.length ? strong[strong.length - 1] : (wiz || legal[0]);
+      }
+      const winners = legal.filter(wins).sort(cheap);
+      return winners.length ? winners[0] : legal.slice().sort(cheap)[0];
+    }
+    const losers = legal.filter(c => !wins(c));              // Ziel: Stich verlieren
+    const nonJ = losers.filter(c => !Card.isJester(c)).sort(cheap);
+    if (nonJ.length) return nonJ[nonJ.length - 1];
+    return losers.length ? losers[0] : legal.slice().sort(cheap)[0];
+  }
+  // Mögliche Hände der Gegner ziehen: unbekannte Karten mischen und verteilen, Farbverbote beachten
+  static sample(ctx, unseen) {
+    const pool = Deck.shuffle(unseen.slice()), hands = {};
+    const inTrick = new Set(ctx.trick.map(t => t.p));
+    const opps = ctx.order.filter(id => id !== ctx.me)
+      .sort((a, b) => (ctx.voids[b] || []).length - (ctx.voids[a] || []).length);   // Eingeschränkte zuerst
+    for (const id of opps) {
+      const need = ctx.hand.length - (inTrick.has(id) ? 1 : 0), voids = ctx.voids[id] || [], h = [];
+      for (let i = 0; i < pool.length && h.length < need;) {
+        if (voids.includes(Card.suit(pool[i]))) { i++; continue; }
+        h.push(pool[i]); pool.splice(i, 1);
+      }
+      while (h.length < need && pool.length) h.push(pool.pop());   // Notfall: Verbot ignorieren
+      hands[id] = h;
+    }
+    hands[ctx.me] = ctx.hand.slice();
+    return hands;
+  }
+  static copy(hands) { const o = {}; for (const id in hands) o[id] = hands[id].slice(); return o; }
+  static zero(order) { const o = {}; order.forEach(id => { o[id] = 0; }); return o; }
+  // Spielt die Runde ab dem gegebenen Stand zu Ende; liefert die Stiche je Spieler
+  static rollout(w) {
+    const n = w.order.length, won = Object.assign({}, w.won);
+    let trick = w.trick.slice(), turn = w.turn;
+    for (;;) {
+      while (trick.length < n) {
+        const id = w.order[turn], hand = w.hands[id];
+        const c = Sim.policy(hand, trick, w.trump, w.bids[id] - won[id]);
+        hand.splice(hand.indexOf(c), 1);
+        trick.push({ p: id, c });
+        turn = (turn + 1) % n;
+      }
+      const wid = trick[Rules.winnerIndex(trick, w.trump)].p;
+      won[wid]++;
+      turn = w.order.indexOf(wid); trick = [];
+      if (w.order.every(id => w.hands[id].length === 0)) return won;
+    }
+  }
+}
+
+/* Schwer: Monte-Carlo-Simulation für Ansage und Kartenwahl (siehe Sim), zählt Karten mit und merkt sich,
+   welche Gegner eine Farbe nicht mehr haben */
 class HardAi extends MediumAi {
   // Alle Karten, die ich weder auf der Hand habe noch schon gesehen wurden
   unseen(ctx) {
@@ -614,48 +700,76 @@ class HardAi extends MediumAi {
     if (ctx.trumpCard) known.add(ctx.trumpCard);
     return Deck.full().filter(c => !known.has(c));
   }
-  // Wahrscheinlichkeit, dass `card` den Stich gewinnt (Folgespieler eingerechnet)
+  // Trumpffarbe: die Farbe, bei der die eigene Hand am meisten verspricht
+  chooseTrump(hand) {
+    let best = SUITS[0], bv = -1;
+    for (const su of SUITS) {
+      const v = AiPlayer.estimateHand(hand, su, 4) + hand.filter(c => Card.suit(c) === su).length * 0.01;
+      if (v > bv) { bv = v; best = su; }
+    }
+    return best;
+  }
+  // Wahrscheinlichkeit, dass `card` den Stich gewinnt (Folgespieler eingerechnet) – nur als Startwert für die Ansage
   winProb(ctx, card, un) {
     if (Card.isJester(card)) return 0;
     const t = ctx.trick.concat([{ p: '?', c: card }]);
-    if (Rules.winnerIndex(t, ctx.trump) !== t.length - 1) return 0;   // schon geschlagen
-    const m = ctx.n - 1 - ctx.trick.length;                           // Spieler nach mir
+    if (Rules.winnerIndex(t, ctx.trump) !== t.length - 1) return 0;
+    const m = ctx.n - 1 - ctx.trick.length;
     if (m <= 0 || !un.length) return 1;
     const beating = un.filter(u => Rules.winnerIndex(t.concat([{ p: '?', c: u }]), ctx.trump) === t.length).length;
     const perOpp = 1 - Math.pow(1 - beating / un.length, Math.min(2, ctx.hand.length));
     return Math.pow(1 - perOpp, m);
   }
+  // Ansage: Kandidaten rund um die Schätzung werden je mit vielen simulierten Runden bewertet
   bid(ctx) {
-    const un = this.unseen(ctx);
+    const R = ctx.round, n = ctx.n, un = this.unseen(ctx);
     const lead = Object.assign({}, ctx, { trick: [] });
     let e = 0;
     for (const c of ctx.hand) e += this.winProb(lead, c, un);
-    return AiPlayer.clamp(Math.round(e * 0.92), 0, ctx.round);
+    e = AiPlayer.clamp(Math.round(e * 0.92), 0, R);
+    const cands = [];
+    for (let b = Math.max(0, e - 2); b <= Math.min(R, e + 2); b++) cands.push(b);
+    if (cands.length === 1) return cands[0];
+    const sums = cands.map(() => 0), t0 = performance.now();
+    let samples = 0;
+    while (samples < 400 && (samples < 10 || performance.now() - t0 < HardAi.budget.bid)) {
+      const base = Sim.sample(ctx, un), bids = {};
+      ctx.order.forEach(id => {                              // Gegner ohne Ansage: Schätzung ihrer Hand
+        bids[id] = ctx.bids[id] != null ? ctx.bids[id]
+          : AiPlayer.clamp(Math.round(AiPlayer.estimateHand(base[id], ctx.trump, n)), 0, R);
+      });
+      cands.forEach((b, k) => {
+        const w = { order: ctx.order, trump: ctx.trump, hands: Sim.copy(base), trick: [], turn: ctx.leaderIdx,
+                    bids: Object.assign({}, bids, { [ctx.me]: b }), won: Sim.zero(ctx.order) };
+        sums[k] += Rules.score(b, Sim.rollout(w)[ctx.me]);
+      });
+      samples++;
+    }
+    return cands[sums.indexOf(Math.max(...sums))];
   }
+  // Kartenwahl: jede spielbare Karte wird in vielen simulierten Rest-Runden bewertet (gleiche Welten für alle)
   play(ctx) {
-    const legal = ctx.legal, left = ctx.hand.length, need = ctx.myBid - ctx.myWon;
-    const cheap = (a, b) => this.cost(ctx, a) - this.cost(ctx, b);
-    const un = this.unseen(ctx);
-    const prob = new Map(legal.map(c => [c, this.winProb(ctx, c, un)]));
-
-    if (need > 0) {                                        // Ziel: Stich gewinnen
-      const best = Math.max(...prob.values());
-      const spare = left - need;                           // Stiche, die ich noch verlieren darf
-      if (spare <= 0 || best >= 0.45) {
-        const thr = spare <= 0 ? best - 0.03 : Math.min(best, 0.7) - 0.0001;
-        return legal.filter(c => prob.get(c) >= thr).sort(cheap)[0];   // billigste sichere Karte
-      }
-      return legal.slice().sort(cheap)[0];                 // Stich aufgeben: Narr / niedrigste Karte
+    const legal = ctx.legal;
+    if (legal.length === 1) return legal[0];
+    const n = ctx.n, un = this.unseen(ctx), sums = legal.map(() => 0), t0 = performance.now();
+    let samples = 0;
+    while (samples < 300 && (samples < 12 || performance.now() - t0 < HardAi.budget.play)) {
+      const base = Sim.sample(ctx, un);
+      legal.forEach((card, k) => {
+        const hands = Sim.copy(base);
+        hands[ctx.me].splice(hands[ctx.me].indexOf(card), 1);
+        const w = { order: ctx.order, trump: ctx.trump, hands, trick: ctx.trick.concat([{ p: ctx.me, c: card }]),
+                    turn: (ctx.turnIdx + 1) % n, bids: ctx.bids, won: ctx.won };
+        sums[k] += Rules.score(ctx.myBid, Sim.rollout(w)[ctx.me]);
+      });
+      samples++;
     }
-    // Ziel: Stich verlieren
-    const losers = legal.filter(c => prob.get(c) === 0);
-    if (losers.length) {
-      const nonJ = losers.filter(c => !Card.isJester(c)).sort(cheap);
-      return nonJ.length ? nonJ[nonJ.length - 1] : losers[0];          // Hohes abwerfen, Narr sparen
-    }
-    return legal.slice().sort((a, b) => prob.get(a) - prob.get(b) || cheap(a, b))[0];
+    let bi = 0;                                               // beste Karte; bei Gleichstand die billigere
+    legal.forEach((c, k) => { if (sums[k] > sums[bi] || (sums[k] === sums[bi] && this.cost(ctx, c) < this.cost(ctx, legal[bi]))) bi = k; });
+    return legal[bi];
   }
 }
+HardAi.budget = { play: 160, bid: 220 };                      // Rechenzeit je Entscheidung in Millisekunden
 </script>
 
 <!-- =====================================================================
