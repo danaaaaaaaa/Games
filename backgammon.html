@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Backgammon">
+<meta name="theme-color" content="#1f3b2d">
+<title>Backgammon</title>
+<style>
+:root{--bg:#1f3b2d;--bg2:#2c5340;--gold:#f4c542;--W:#f3efe6;--B:#2a2a33}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:#fff;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overscroll-behavior:none}
+#app{height:var(--app-h,100dvh);display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 8px);overflow:hidden}
+button{font:inherit;color:inherit}
+input{font:inherit}
+
+/* ---------- Allgemeine Bausteine ---------- */
+.btn{display:block;width:100%;padding:13px;border-radius:12px;border:1px solid #ffffff40;background:#ffffff18;font-weight:600;font-size:16px}
+.btn.primary{background:var(--gold);color:#222;border-color:var(--gold)}
+.btn.small{display:inline-block;width:auto;padding:8px 14px;font-size:14px}
+input.field{width:100%;padding:13px;border-radius:12px;border:1px solid #ffffff40;background:#00000030;color:#fff;font-size:17px;margin:6px 0 12px}
+.hint{opacity:.65;font-size:13px;line-height:1.4}
+.or{text-align:center;opacity:.6;margin:12px 0}
+h1{margin:6px 0 0;font-size:34px;text-align:center}
+.sub{text-align:center;opacity:.7;margin:4px 0 22px}
+.back{display:inline-block;color:#fff;opacity:.7;text-decoration:none;font-size:14px;margin-bottom:4px}
+.home,.lobby{max-width:460px;width:100%;margin:0 auto;overflow-y:auto}
+
+/* ---------- Lobby ---------- */
+.codebox{background:#00000030;border-radius:14px;padding:14px;text-align:center;margin:8px 0 14px}
+.codebox .code{display:block;font-size:40px;letter-spacing:8px;margin:4px 0 8px;color:var(--gold)}
+.plist{list-style:none;padding:0;margin:6px 0 14px}
+.plist li{display:flex;align-items:center;gap:10px;background:#ffffff12;border-radius:10px;padding:10px 12px;margin-bottom:6px}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--pc,#fff);border:1px solid #ffffff80}
+.setting{margin:12px 0 4px;font-size:14px;opacity:.8}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:11px 0;border-radius:10px;border:1px solid #ffffff40;background:#ffffff10;font-weight:600;font-size:15px}
+.seg button.on{background:var(--gold);color:#222;border-color:var(--gold)}
+.seg.off{opacity:.55;pointer-events:none}
+
+/* ---------- Spielkopf ---------- */
+.game{max-width:440px;width:100%;margin:0 auto;display:flex;flex-direction:column;flex:1;min-height:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top .round{font-weight:700;font-size:15px}
+.iconbtn{width:42px;height:42px;border-radius:12px;border:1px solid #ffffff40;background:#ffffff18;font-size:20px}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.pl{background:#00000030;border-radius:12px;padding:6px 10px;border:2px solid transparent;min-width:0}
+.pl.turn{border-color:var(--gold);background:#f4c54226}
+.pl .pn{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.pl .ps{font-size:12px;opacity:.8;margin-top:2px}
+.pl .ps b{font-size:18px;opacity:1}
+.status{text-align:center;min-height:20px;font-size:15px;color:var(--gold);margin:2px 0}
+.last{text-align:center;min-height:16px;font-size:12px}
+.banner{background:#b3261e;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+
+/* ---------- Brett ---------- */
+.board{--ph:clamp(100px,calc((var(--app-h,100dvh) - 310px) / 2),200px);background:#17301f;border:3px solid #6b4a2b;border-radius:10px;padding:2px}
+.half{display:grid;grid-template-columns:repeat(6,1fr) 1fr repeat(6,1fr);height:var(--ph)}
+.half.bot{border-top:2px solid #0006;margin-top:2px}
+.pt{position:relative;border:0;background:none;padding:0;min-width:0;height:100%}
+.pt::before{content:"";position:absolute;inset:0;background:var(--tri);clip-path:polygon(0 0,100% 0,50% 100%)}
+.half.bot .pt::before{clip-path:polygon(0 100%,100% 100%,50% 0)}
+.pt.e{--tri:#c79a62}.pt.o{--tri:#7a4b2a}
+.pt.bar{background:#3b2a1a;--tri:transparent}
+.stack{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;align-items:center;padding:1px 0}
+.half.bot .stack{flex-direction:column-reverse}
+.ck{width:86%;aspect-ratio:1;border-radius:50%;margin:.5px 0;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;
+  box-shadow:0 1px 2px #0008}
+.ck.w{background:radial-gradient(circle at 35% 30%,#fff,var(--W) 60%,#cfc8b6);border:2px solid #8a8472;color:#333}
+.ck.b{background:radial-gradient(circle at 35% 30%,#555563,var(--B) 70%);border:2px solid #0c0c10;color:#fff}
+.pt.src .ck:first-child,.half.bot .pt.src .ck:first-child{outline:0}
+.pt.src::after{content:"";position:absolute;left:12%;right:12%;bottom:0;height:3px;border-radius:2px;background:#fff9;z-index:2}
+.half.bot .pt.src::after{top:0;bottom:auto}
+.pt.sel{outline:2px solid var(--gold);outline-offset:-2px;background:#f4c54233;border-radius:6px}
+.pt.dst{background:#f4c54244;border-radius:6px}
+.pt.dst .stack::after{content:"";width:60%;aspect-ratio:1;border-radius:50%;border:3px solid var(--gold);margin:auto 0;position:absolute;top:50%;transform:translateY(-50%)}
+
+/* ---------- Würfel und Aktionen ---------- */
+.dicebar{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;margin:8px 0 4px}
+.die{width:42px;height:42px;border-radius:9px;background:#fff;color:#222;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:6px;gap:1px;box-shadow:0 2px 4px #0008}
+.die i{width:7px;height:7px;border-radius:50%;background:transparent;place-self:center}
+.die i.on{background:#222}
+.die.used{opacity:.3}
+.die.mine{border:3px solid var(--gold)}
+.actions{display:flex;gap:8px;margin:4px 0}
+.actions .btn{padding:12px}
+.offrow{text-align:center;font-size:12px;opacity:.75;margin-top:2px}
+
+/* ---------- Overlays ---------- */
+.overlay{position:fixed;inset:0;background:#000000b8;display:flex;align-items:center;justify-content:center;
+  padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 14px);z-index:10}
+.panel{background:#163225;border:1px solid #ffffff30;border-radius:16px;padding:16px;width:100%;max-width:480px;max-height:100%;overflow:auto}
+.panel h2{margin:0 0 10px;font-size:20px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 4px;text-align:center;border-bottom:1px solid #ffffff20}
+th:first-child,td:first-child{text-align:left}
+.first td{color:var(--gold);font-weight:700}
+.panel .btn{margin-top:10px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);
+  background:#000000d0;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90%;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<div id="rank"></div>
+
+<!-- =====================================================================
+     TEIL 1: SPIELLOGIK (ohne Oberfläche und ohne Firebase)
+     Klassen: BgRules (Regeln), BgRanking, BgEngine (Spielablauf), BgAi (Easy/Medium/Hard)
+     ===================================================================== -->
+<script>
+"use strict";
+
+const LEVELS = { easy: 'Leicht', medium: 'Mittel', hard: 'Schwer' };
+const PLAYER_COLORS = ['#f3efe6', '#3a3a46'];                 // Spieler 0 = hell, Spieler 1 = dunkel
+const BEST_OF = [1, 3, 5];                                     // Anzahl Partien je Spiel
+
+/* ---------- Spielregeln ----------
+   Position `pos` = { pts: [24 Felder], bar: [2], off: [2] }.
+   pts[i] > 0: so viele Steine von Spieler 0 (hell), pts[i] < 0: Steine von Spieler 1 (dunkel).
+   Spieler 0 läuft von Feld 23 nach 0 (Zielfeld 0-5), Spieler 1 von Feld 0 nach 23 (Zielfeld 18-23).
+   Züge sind { from: Feldnummer | 'bar', to: Feldnummer | 'off', die: Augenzahl }. */
+class BgRules {
+  static sign(p) { return p === 0 ? 1 : -1; }
+  static initial() {
+    const pts = Array(24).fill(0);
+    pts[23] = 2; pts[12] = 5; pts[7] = 3; pts[5] = 5;           // hell
+    pts[0] = -2; pts[11] = -5; pts[16] = -3; pts[18] = -5;      // dunkel (gespiegelt)
+    return { pts, bar: [0, 0], off: [0, 0] };
+  }
+  static clone(pos) { return { pts: pos.pts.slice(), bar: pos.bar.slice(), off: pos.off.slice() }; }
+  static key(pos) { return pos.pts.join(',') + '|' + pos.bar.join(',') + '|' + pos.off.join(','); }
+  // Entfernung eines Feldes bis ins Ziel (Augen), aus Sicht von Spieler p
+  static dist(p, i) { return p === 0 ? i + 1 : 24 - i; }
+  static pip(pos, p) {
+    let t = pos.bar[p] * 25;
+    for (let i = 0; i < 24; i++) { const c = pos.pts[i] * BgRules.sign(p); if (c > 0) t += c * BgRules.dist(p, i); }
+    return t;
+  }
+  // Alle Steine im Zielfeld? (Voraussetzung zum Herauswürfeln)
+  static allHome(pos, p) {
+    if (pos.bar[p] > 0) return false;
+    for (let i = 0; i < 24; i++) if (pos.pts[i] * BgRules.sign(p) > 0 && BgRules.dist(p, i) > 6) return false;
+    return true;
+  }
+  // Alle Einzelzüge mit genau diesem Würfel (ohne Pflicht, möglichst viele Würfel zu spielen)
+  static steps(pos, p, die) {
+    const sg = BgRules.sign(p), out = [];
+    if (pos.bar[p] > 0) {                                       // zuerst muss von der Bar eingesetzt werden
+      const to = p === 0 ? 24 - die : die - 1;
+      if (pos.pts[to] * sg > -2) out.push({ from: 'bar', to, die });
+      return out;
+    }
+    const home = BgRules.allHome(pos, p);
+    let far = 0;
+    for (let i = 0; i < 24; i++) if (pos.pts[i] * sg > 0) far = Math.max(far, BgRules.dist(p, i));
+    for (let i = 0; i < 24; i++) {
+      if (pos.pts[i] * sg <= 0) continue;
+      const d = BgRules.dist(p, i), nd = d - die;
+      if (nd > 0) {
+        const to = p === 0 ? i - die : i + die;
+        if (pos.pts[to] * sg > -2) out.push({ from: i, to, die });      // blockiert, wenn 2+ gegnerische Steine
+      } else if (home && (nd === 0 || d === far)) out.push({ from: i, to: 'off', die });
+    }
+    return out;
+  }
+  // Zug ausführen (verändert pos); ein einzelner gegnerischer Stein wird geschlagen
+  static apply(pos, p, m) {
+    const sg = BgRules.sign(p);
+    if (m.from === 'bar') pos.bar[p]--; else pos.pts[m.from] -= sg;
+    if (m.to === 'off') pos.off[p]++;
+    else {
+      if (pos.pts[m.to] * sg === -1) { pos.pts[m.to] = 0; pos.bar[1 - p]++; }
+      pos.pts[m.to] += sg;
+    }
+  }
+  static without(rem, v) { const r = rem.slice(); r.splice(r.indexOf(v), 1); return r; }
+  // Größte Anzahl Würfel, die ab dieser Position noch gespielt werden kann
+  static maxLen(pos, p, rem, memo) {
+    if (!rem.length) return 0;
+    const k = BgRules.key(pos) + '#' + p + rem.join('');
+    if (memo.has(k)) return memo.get(k);
+    let best = 0;
+    for (const v of new Set(rem)) {
+      const r2 = BgRules.without(rem, v);
+      for (const m of BgRules.steps(pos, p, v)) {
+        const np = BgRules.clone(pos); BgRules.apply(np, p, m);
+        best = Math.max(best, 1 + BgRules.maxLen(np, p, r2, memo));
+        if (best === rem.length) break;
+      }
+      if (best === rem.length) break;
+    }
+    memo.set(k, best);
+    return best;
+  }
+  // Erlaubte nächste Einzelzüge: es müssen so viele Würfel wie möglich gespielt werden; ist nur einer spielbar, der größere
+  static legal(pos, p, rem, memo = new Map()) {
+    const M = BgRules.maxLen(pos, p, rem, memo);
+    if (!M) return [];
+    const out = [];
+    for (const v of new Set(rem)) {
+      const r2 = BgRules.without(rem, v);
+      for (const m of BgRules.steps(pos, p, v)) {
+        const np = BgRules.clone(pos); BgRules.apply(np, p, m);
+        if (1 + BgRules.maxLen(np, p, r2, memo) === M) out.push(m);
+      }
+    }
+    if (rem.length === 2 && rem[0] !== rem[1] && M === 1) {
+      const big = Math.max(rem[0], rem[1]);
+      if (out.some(m => m.die === big)) return out.filter(m => m.die === big);
+    }
+    return out;
+  }
+  // Alle vollständigen Zugfolgen (je erreichbarer Endstellung eine) – für die Computergegner
+  static sequences(pos, p, rem) {
+    const memo = new Map(), seen = new Set(), fin = new Set(), res = [];
+    const rec = (cur, r, moves) => {
+      const k = BgRules.key(cur) + '#' + r.join('');
+      if (seen.has(k)) return; seen.add(k);
+      const lg = BgRules.legal(cur, p, r, memo);
+      if (!lg.length) { const fk = BgRules.key(cur); if (!fin.has(fk)) { fin.add(fk); res.push({ moves, pos: cur }); } return; }
+      for (const m of lg) { const np = BgRules.clone(cur); BgRules.apply(np, p, m); rec(np, BgRules.without(r, m.die), moves.concat([m])); }
+    };
+    rec(BgRules.clone(pos), rem.slice().sort((a, b) => a - b), []);
+    return res;
+  }
+  // Wahrscheinlichkeit (0..1), dass Spieler q einen einzelnen Stein auf Feld i trifft (grobe Näherung ohne Blockaden)
+  static hitProb(pos, i, q) {
+    const sq = BgRules.sign(q);
+    let mask = 0;
+    if (pos.bar[q] > 0) mask |= 1 << (q === 0 ? 24 - i : i + 1);
+    else for (let j = 0; j < 24; j++) {
+      if (pos.pts[j] * sq <= 0) continue;
+      const d = q === 0 ? j - i : i - j;
+      if (d > 0 && d <= 24) mask |= 1 << d;
+    }
+    if (!mask) return 0;
+    if (!BgRules._hp) BgRules._hp = new Map();
+    if (BgRules._hp.has(mask)) return BgRules._hp.get(mask);
+    let n = 0;
+    for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) {
+      const has = d => (mask >> d) & 1;
+      let hit = has(a) || has(b);
+      if (!hit && a !== b) hit = has(a + b);
+      if (!hit && a === b) hit = has(2 * a) || has(3 * a) || has(4 * a);
+      if (hit) n++;
+    }
+    BgRules._hp.set(mask, n / 36);
+    return n / 36;
+  }
+}
+
+/* ---------- Bestenliste ---------- */
+class BgRanking {
+  static get MAX() { return 500; }
+  static entryFrom(s) {
+    const players = s.players.map(p => ({ name: p.name, bot: !!p.bot, wins: s.scores[p.id] }));
+    return { id: `${s.code}-${s.startedAt || s.createdAt}`, date: Date.now(), bestOf: s.settings.bestOf, level: s.settings.level, players };
+  }
+  static add(list, entry) {
+    if (list.some(e => e.id === entry.id)) return false;
+    list.unshift(entry);
+    if (list.length > BgRanking.MAX) list.length = BgRanking.MAX;
+    return true;
+  }
+  // Rangliste: nur Menschen (Zuordnung über den Namen), Siege vor Niederlagen
+  static table(list) {
+    const rows = {};
+    list.forEach(e => {
+      e.players.filter(p => !p.bot).forEach(p => {
+        const other = e.players.find(q => q !== p), k = p.name.toLowerCase();
+        const r = rows[k] = rows[k] || { name: p.name, games: 0, wins: 0, losses: 0 };
+        r.games++;
+        if (p.wins > other.wins) r.wins++; else r.losses++;
+      });
+    });
+    return Object.values(rows).sort((a, b) => b.wins - a.wins || a.losses - b.losses);
+  }
+}
+
+/* ---------- Spiel-Engine ----------
+   Verändert den State `s` direkt, wirft bei ungültigen Aktionen einen Error. Der State ist reines JSON.
+   Phasen: lobby -> playing -> gameEnd -> (playing ...) -> finished
+   Innerhalb von playing: s.dice === null = Spieler am Zug muss würfeln, sonst stehen die noch offenen Würfel in s.dice. */
+class BgEngine {
+  static create(code, hostId, hostName) {
+    return { code, seq: 0, phase: 'lobby', hostId, createdAt: Date.now(), updatedAt: Date.now(),
+      settings: { level: 'medium', bestOf: 1 },
+      players: [{ id: hostId, name: hostName, bot: false, color: PLAYER_COLORS[0] }], msg: '' };
+  }
+  static touch(s)     { s.seq = (s.seq || 0) + 1; s.updatedAt = Date.now(); }
+  static name(s, pid) { const p = s.players.find(p => p.id === pid); return p ? p.name : '?'; }
+
+  /* ----- Lobby ----- */
+  static join(s, id, name) {
+    if (s.players.some(p => p.id === id)) return false;
+    const same = s.players.find(p => !p.bot && p.name.toLowerCase() === name.toLowerCase());
+    if (same) { BgEngine.renameId(s, same.id, id); return; }
+    if (s.phase !== 'lobby') throw new Error('Das Spiel läuft bereits. Zum Wiedereintritt denselben Namen wie vorher verwenden.');
+    if (s.players.filter(p => !p.bot).length >= 2) throw new Error('Das Spiel ist voll (2 Personen).');
+    s.players.push({ id, name, bot: false, color: PLAYER_COLORS[1] });
+  }
+  static leave(s, id) {
+    if (s.phase !== 'lobby') return false;
+    s.players = s.players.filter(p => p.id !== id);
+    if (s.hostId === id && s.players.length) s.hostId = s.players[0].id;
+  }
+  static setSetting(s, pid, key, val) {
+    if (s.phase !== 'lobby') throw new Error('Einstellungen nur in der Lobby.');
+    if (pid !== s.hostId) throw new Error('Nur der Host kann das ändern.');
+    if (key === 'level' && LEVELS[val]) s.settings.level = val;
+    else if (key === 'bestOf' && BEST_OF.includes(val)) s.settings.bestOf = val;
+    else throw new Error('Ungültige Einstellung.');
+  }
+  // Start: ist nur ein Mensch da, übernimmt der Computer den zweiten Platz. Platz 0 spielt hell.
+  static start(s, pid) {
+    if (s.phase !== 'lobby') throw new Error('Das Spiel läuft schon.');
+    if (pid !== s.hostId) throw new Error('Nur der Host kann starten.');
+    const humans = s.players.filter(p => !p.bot);
+    if (humans.length === 1) humans.push({ id: 'bot1', name: 'Computer', bot: true });
+    s.players = humans.sort(() => Math.random() - 0.5);
+    s.players.forEach((p, i) => { p.color = PLAYER_COLORS[i]; });
+    s.scores = {}; s.players.forEach(p => { s.scores[p.id] = 0; });
+    s.history = []; s.gameNo = 1; s.startedAt = Date.now();
+    BgEngine.newGame(s);
+  }
+  static backToLobby(s, pid) {
+    if (pid !== s.hostId) throw new Error('Nur der Host kann das.');
+    s.players = s.players.filter(p => !p.bot);
+    for (const k of ['pts', 'bar', 'off', 'turn', 'dice', 'roll', 'moves', 'undo', 'last', 'noMove', 'turnNo', 'scores', 'history', 'gameNo', 'startedAt']) delete s[k];
+    s.phase = 'lobby'; s.msg = '';
+  }
+  static renameId(s, oldId, newId) {
+    s.players.forEach(p => { if (p.id === oldId) p.id = newId; });
+    if (s.scores && oldId in s.scores) { s.scores[newId] = s.scores[oldId]; delete s.scores[oldId]; }
+    (s.history || []).forEach(h => { if (h.w === oldId) h.w = newId; });
+    if (s.hostId === oldId) s.hostId = newId;
+  }
+
+  /* ----- Partie ----- */
+  // Neue Partie: Grundstellung; Anfänger wechselt jede Partie
+  static newGame(s) {
+    Object.assign(s, BgRules.initial());
+    s.turn = (s.gameNo - 1) % 2;
+    s.dice = null; s.roll = null; s.moves = []; s.undo = null; s.last = null; s.noMove = false; s.turnNo = 0;
+    s.phase = 'playing'; s.msg = '';
+  }
+  static legal(s, idx) { return s.dice && s.dice.length ? BgRules.legal(s, idx, s.dice) : []; }
+  static roll(s, pid) {
+    if (s.phase !== 'playing') throw new Error('Das geht gerade nicht.');
+    if (s.players[s.turn].id !== pid) throw new Error('Du bist nicht am Zug.');
+    if (s.dice) throw new Error('Du hast schon gewürfelt.');
+    const a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6);
+    s.roll = [a, b]; s.dice = a === b ? [a, a, a, a] : [a, b];
+    s.moves = []; s.turnNo++;
+    s.undo = { pts: s.pts.slice(), bar: s.bar.slice(), off: s.off.slice(), dice: s.dice.slice() };
+    s.noMove = BgEngine.legal(s, s.turn).length === 0;
+  }
+  // Einen Stein ziehen
+  static move(s, pid, m) {
+    if (s.phase !== 'playing') throw new Error('Das geht gerade nicht.');
+    const idx = s.turn;
+    if (s.players[idx].id !== pid) throw new Error('Du bist nicht am Zug.');
+    if (!s.dice) throw new Error('Bitte zuerst würfeln.');
+    const ok = BgEngine.legal(s, idx).find(x => x.from === m.from && x.to === m.to && x.die === m.die);
+    if (!ok) throw new Error('Dieser Zug ist nicht erlaubt.');
+    BgRules.apply(s, idx, ok);
+    s.dice.splice(s.dice.indexOf(ok.die), 1);
+    s.moves.push({ from: ok.from, to: ok.to, die: ok.die });
+    if (s.off[idx] === 15) {
+      s.scores[pid]++; s.history.push({ w: pid }); s.dice = null;
+      s.phase = 'gameEnd'; s.msg = BgEngine.name(s, pid) + ' gewinnt die Partie';
+    } else if (!s.dice.length || !BgEngine.legal(s, idx).length) BgEngine.endTurn(s);
+  }
+  // Kein Zug möglich: Zug beenden
+  static pass(s, pid) {
+    if (s.phase !== 'playing' || s.players[s.turn].id !== pid) throw new Error('Du bist nicht am Zug.');
+    if (!s.noMove) throw new Error('Du kannst noch ziehen.');
+    BgEngine.endTurn(s);
+  }
+  static endTurn(s) {
+    s.last = { p: s.turn, roll: s.roll, moves: s.moves };
+    s.turn = 1 - s.turn; s.dice = null; s.noMove = false; s.undo = null; s.moves = [];
+  }
+  // Alle Züge dieses Spielerzugs zurücknehmen
+  static undo(s, pid) {
+    if (s.phase !== 'playing' || s.players[s.turn].id !== pid) throw new Error('Du bist nicht am Zug.');
+    if (!s.undo || !s.moves.length) throw new Error('Nichts zurückzunehmen.');
+    s.pts = s.undo.pts.slice(); s.bar = s.undo.bar.slice(); s.off = s.undo.off.slice(); s.dice = s.undo.dice.slice(); s.moves = [];
+  }
+  static isOver(s) {
+    return Math.max(...Object.values(s.scores)) >= Math.ceil(s.settings.bestOf / 2);
+  }
+  static matchWinner(s) {
+    const [a, b] = s.players;
+    return s.scores[a.id] === s.scores[b.id] ? null : (s.scores[a.id] > s.scores[b.id] ? a.id : b.id);
+  }
+  static nextGame(s) {
+    if (s.phase !== 'gameEnd') throw new Error('Das geht gerade nicht.');
+    if (BgEngine.isOver(s)) { s.phase = 'finished'; return; }
+    s.gameNo++;
+    BgEngine.newGame(s);
+  }
+  // Zugfolge des Computers für die aktuell gewürfelten Augen (verändert den State nicht)
+  static botPlan(s) {
+    const p = s.players[s.turn];
+    if (s.phase !== 'playing' || !p || !p.bot || !s.dice) throw new Error('Kein Computerspieler am Zug.');
+    return BgAi.create(s.settings.level).choose(BgRules.clone(s), s.turn, s.dice.slice());
+  }
+  static pips(s, idx) { return BgRules.pip(s, idx); }
+}
+
+/* ---------- Computergegner ----------
+   choose(pos, p, dice) liefert die Zugfolge (Liste von Einzelzügen) für den ganzen Wurf. */
+class BgAi {
+  static create(level) { return level === 'easy' ? new EasyBgAi() : level === 'hard' ? new HardBgAi() : new MediumBgAi(); }
+  static pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  // Bewertung einer Stellung aus Sicht von Spieler p (höher = besser).
+  // full=false: einfache Bewertung (Mittel), full=true: mit Blöcken, Ankern und Gefahrenabschätzung (Schwer)
+  static evaluate(pos, p, full) {
+    const R = BgRules, q = 1 - p, sg = R.sign(p);
+    if (pos.off[p] === 15) return 10000;
+    if (pos.off[q] === 15) return -10000;
+    let sc = R.pip(pos, q) - R.pip(pos, p);
+    sc += 10 * pos.bar[q] - 10 * pos.bar[p];
+    // Kontakt: können sich die Steine noch begegnen? (sonst ist es ein reines Rennen)
+    let maxMine = -1, minOpp = 99;
+    const my = p === 0 ? 1 : -1;
+    for (let i = 0; i < 24; i++) {
+      const c = pos.pts[i];
+      if (c * my > 0) maxMine = Math.max(maxMine, p === 0 ? i : 23 - i);
+      if (c * my < 0) minOpp = Math.min(minOpp, p === 0 ? i : 23 - i);
+    }
+    if (pos.bar[p] > 0) maxMine = 24;
+    if (pos.bar[q] > 0) minOpp = -1;
+    if (maxMine <= minOpp) return sc;                           // kein Kontakt mehr
+    let run = 0, bestRun = 0, home = 0;
+    // Läuft in "Laufrichtung" des Spielers: Felder nach Entfernung ordnen
+    for (let d = 24; d >= 1; d--) {
+      const i = p === 0 ? d - 1 : 24 - d, c = pts_at(i);
+      if (c >= 2) { run++; bestRun = Math.max(bestRun, run); } else run = 0;
+    }
+    function pts_at(i) { return pos.pts[i] * sg; }
+    for (let i = 0; i < 24; i++) {
+      const c = pts_at(i), d = R.dist(p, i);
+      if (c === 1) {                                            // Einzelstein: Gefahr, geschlagen zu werden
+        sc -= R.hitProb(pos, i, q) * (25 - d) * (full ? 0.8 : 0.5);
+      } else if (c >= 2 && full) {
+        sc += d <= 6 ? 4 : d <= 12 ? 2.5 : 2;                   // gemachte Punkte (im Zielfeld am wertvollsten)
+        if (d >= 19) sc += 2;                                   // Anker im gegnerischen Zielfeld
+        if (c > 4) sc -= (c - 4) * 2;
+        if (d <= 6) home++;
+      } else if (c <= -1 && full) sc += 1;
+    }
+    if (full) {
+      if (bestRun >= 3) sc += (bestRun - 2) * 4;               // Block aus aufeinanderfolgenden Punkten
+      sc += pos.bar[q] * home * 1.5;                           // Gegner auf der Bar ist gefährlicher, je mehr Zielpunkte zu sind
+    }
+    return sc;
+  }
+  choose(pos, p, dice) { return BgAi.pick(BgRules.sequences(pos, p, dice)).moves; }
+}
+
+/* Leicht: zieht eine zufällige erlaubte Zugfolge */
+class EasyBgAi extends BgAi {}
+
+/* Mittel: einfache Bewertung, aber mit Zufall – wählt oft nicht den besten Zug */
+class MediumBgAi extends BgAi {
+  choose(pos, p, dice) {
+    const seqs = BgRules.sequences(pos, p, dice);
+    let best = seqs[0], bv = -Infinity;
+    seqs.forEach(s => {
+      const v = BgAi.evaluate(s.pos, p, false) + (Math.random() - 0.5) * 30;
+      if (v > bv) { bv = v; best = s; }
+    });
+    return best.moves;
+  }
+}
+
+/* Schwer: ausführliche Bewertung und Vorausschau: die besten Kandidaten werden gegen alle 21 Würfe des Gegners geprüft */
+class HardBgAi extends BgAi {
+  choose(pos, p, dice) {
+    const seqs = BgRules.sequences(pos, p, dice), q = 1 - p;
+    const scored = seqs.map(s => ({ s, v: BgAi.evaluate(s.pos, p, true) })).sort((a, b) => b.v - a.v);
+    if (scored.length === 1 || scored[0].v >= 10000) return scored[0].s.moves;
+    const t0 = performance.now();
+    let best = null, bv = -Infinity, deep = 0;
+    for (const c of scored.slice(0, 7)) {
+      if (deep >= 2 && performance.now() - t0 > HardBgAi.budget) break;     // Rechenzeit begrenzen
+      let total = 0;
+      for (let a = 1; a <= 6; a++) for (let b = a; b <= 6; b++) {
+        const w = a === b ? 1 : 2, rem = a === b ? [a, a, a, a] : [a, b];
+        let worst = -Infinity;                                  // bester Gegenzug des Gegners
+        for (const r of BgRules.sequences(c.s.pos, q, rem)) worst = Math.max(worst, BgAi.evaluate(r.pos, q, true));
+        total += w * -worst;
+      }
+      deep++;
+      const v = total / 36;
+      if (v > bv) { bv = v; best = c; }
+    }
+    return (best || scored[0]).s.moves;
+  }
+}
+HardBgAi.budget = 250;                                          // Rechenzeit je Entscheidung in Millisekunden
+</script>
+
+<!-- =====================================================================
+     TEIL 2: SPEICHER (Firebase / lokaler Testmodus) UND OBERFLÄCHE
+     ===================================================================== -->
+<script type="module">
+/* FIREBASE-KONFIGURATION (dasselbe Projekt wie bei den anderen Spielen).
+   Solange apiKey mit "DEIN" beginnt, läuft die App im Testmodus (nur auf diesem Gerät). */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD9TxuIc5MH_uCiDbFJPOKAFd8X-94fJis",
+  authDomain: "games-9132a.firebaseapp.com",
+  projectId: "games-9132a",
+  storageBucket: "games-9132a.firebasestorage.app",
+  messagingSenderId: "228369879520",
+  appId: "1:228369879520:web:a086494f28510315ff9b85"
+};
+/* Gleiche Firestore-Sammlung wie die anderen Spiele (die vorhandene Regel genügt). Spiele: "bg-CODE", Bestenliste: "_bestenliste_bg". */
+const COLLECTION = 'wizard_games';
+const DOC_PREFIX = 'bg-';
+const RANK_DOC = '_bestenliste_bg';
+const USE_FIREBASE = !FIREBASE_CONFIG.apiKey.startsWith('DEIN');
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clean = o => JSON.parse(JSON.stringify(o));
+
+/* ---------- Speicher-Basisklasse ---------- */
+class GameStore {
+  static newCode() {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    return Array.from({ length: 5 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
+  }
+  async create(hostId, name) {
+    for (let i = 0; i < 10; i++) {
+      const code = GameStore.newCode();
+      if (!(await this.exists(code))) { await this.save(code, BgEngine.create(code, hostId, name)); return code; }
+    }
+    throw new Error('Konnte keinen freien Code erzeugen.');
+  }
+}
+
+/* ---------- Firebase (Mehrspieler) ---------- */
+class FirebaseStore extends GameStore {
+  constructor(cfg) { super(); this.cfg = cfg; }
+  async init() {
+    const [appM, fsM, authM] = await Promise.all([
+      import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js'), import(SDK + 'firebase-auth.js')
+    ]);
+    this.fs = fsM;
+    const app = appM.initializeApp(this.cfg);
+    this.db = fsM.getFirestore(app);
+    try {
+      const auth = authM.getAuth(app);
+      this.uid = (await authM.signInAnonymously(auth)).user.uid;
+    } catch (e) {
+      const hints = {
+        'auth/operation-not-allowed': 'Anonyme Anmeldung ist in Firebase nicht aktiviert (Authentication → Anmeldemethode → Anonym).',
+        'auth/configuration-not-found': 'Authentication ist im Firebase-Projekt noch nicht eingerichtet.',
+        'auth/invalid-api-key': 'Der apiKey in FIREBASE_CONFIG ist ungültig.'
+      };
+      throw new Error('Anmeldung fehlgeschlagen: ' + (hints[e.code] || e.code || e.message));
+    }
+    return this.uid;
+  }
+  ref(code) { return this.fs.doc(this.db, COLLECTION, DOC_PREFIX + code); }
+  rankRef() { return this.fs.doc(this.db, COLLECTION, RANK_DOC); }
+  friendly(e) {
+    if (e && e.code === 'permission-denied') return 'Keine Berechtigung – bitte Firestore-Regeln prüfen.';
+    return e && e.message ? e.message : 'Verbindungsfehler';
+  }
+  async exists(code) { try { return (await this.fs.getDoc(this.ref(code))).exists(); } catch (e) { throw new Error(this.friendly(e)); } }
+  async save(code, state) { try { await this.fs.setDoc(this.ref(code), clean(state)); } catch (e) { throw new Error(this.friendly(e)); } }
+  async peek(code) { try { const d = await this.fs.getDoc(this.ref(code)); return d.exists() ? d.data() : null; } catch (e) { return null; } }
+  async act(code, fn) {
+    try {
+      await this.fs.runTransaction(this.db, async tx => {
+        const snap = await tx.get(this.ref(code));
+        if (!snap.exists()) throw new Error('Spiel nicht gefunden.');
+        const s = snap.data();
+        if (fn(s) === false) return;
+        BgEngine.touch(s);
+        tx.set(this.ref(code), clean(s));
+      });
+    } catch (e) { throw new Error(this.friendly(e)); }
+  }
+  subscribe(code, cb) {
+    return this.fs.onSnapshot(this.ref(code), snap => cb(snap.exists() ? snap.data() : null), e => console.warn('Snapshot-Fehler', e));
+  }
+  async loadResults() {
+    try { const d = await this.fs.getDoc(this.rankRef()); return d.exists() ? (d.data().entries || []) : []; }
+    catch (e) { throw new Error(this.friendly(e)); }
+  }
+  async recordResult(entry) {
+    try {
+      await this.fs.runTransaction(this.db, async tx => {
+        const snap = await tx.get(this.rankRef());
+        const entries = snap.exists() ? (snap.data().entries || []) : [];
+        if (BgRanking.add(entries, entry)) tx.set(this.rankRef(), clean({ entries }));
+      });
+    } catch (e) { throw new Error(this.friendly(e)); }
+  }
+}
+
+/* ---------- Lokaler Testmodus (ohne Firebase, nur dieses Gerät) ---------- */
+class LocalStore extends GameStore {
+  constructor() { super(); this.listeners = {}; }
+  async init() {
+    let id = localStorage.getItem('wizard.localid');
+    if (!id) { id = 'u' + Math.random().toString(36).slice(2, 12); localStorage.setItem('wizard.localid', id); }
+    return id;
+  }
+  key(code) { return 'bg.local.' + code; }
+  read(code) { const r = localStorage.getItem(this.key(code)); return r ? JSON.parse(r) : null; }
+  async exists(code) { return !!this.read(code); }
+  async peek(code) { return this.read(code); }
+  async save(code, state) { localStorage.setItem(this.key(code), JSON.stringify(state)); this.emit(code); }
+  emit(code) { (this.listeners[code] || []).forEach(cb => cb(this.read(code))); }
+  async act(code, fn) {
+    const s = this.read(code);
+    if (!s) throw new Error('Spiel nicht gefunden.');
+    if (fn(s) === false) return;
+    BgEngine.touch(s);
+    await this.save(code, s);
+  }
+  subscribe(code, cb) {
+    (this.listeners[code] = this.listeners[code] || []).push(cb);
+    setTimeout(() => cb(this.read(code)), 0);
+    return () => { this.listeners[code] = this.listeners[code].filter(x => x !== cb); };
+  }
+  async loadResults() { return JSON.parse(localStorage.getItem('bg.local._ranking') || '[]'); }
+  async recordResult(entry) {
+    const list = await this.loadResults();
+    if (BgRanking.add(list, entry)) localStorage.setItem('bg.local._ranking', JSON.stringify(list));
+  }
+}
+
+/* ---------- Oberfläche ---------- */
+class App {
+  constructor(store) {
+    this.store = store;
+    this.root = document.getElementById('app');
+    this.s = null; this.code = null; this.me = null;
+    this.name = localStorage.getItem('bg.name') || localStorage.getItem('wizard.name') || '';
+    this.sel = null;                  // gewählter Startpunkt eines Zugs (Feldnummer oder 'bar')
+    this.menu = false; this.stuck = false; this.recordedId = null; this.plan = null;
+    this.unsub = null; this.botTimer = null; this.stuckTimer = null;
+    this.lastSeq = -1; this.lastChange = Date.now();
+    this.root.addEventListener('click', e => this.onClick(e));
+    document.getElementById('rank').addEventListener('click', e => this.onClick(e));
+    this.watchdog();
+  }
+
+  /* ----- Start ----- */
+  async boot() {
+    try { this.me = await this.store.init(); }
+    catch (e) { this.root.innerHTML = `<div class="home"><h1>Fehler</h1><p class="sub">${esc(e.message)}</p></div>`; return; }
+    const saved = localStorage.getItem('bg.code');
+    if (saved && this.name) { await this.enter(saved, true); if (this.s) return; }
+    this.renderHome();
+  }
+  async enter(code, silent = false) {
+    try { await this.store.act(code, s => BgEngine.join(s, this.me, this.name)); }
+    catch (e) { if (silent) localStorage.removeItem('bg.code'); this.toast(e.message); return false; }
+    localStorage.setItem('bg.code', code);
+    this.remember(code);
+    this.code = code;
+    this.unsub = this.store.subscribe(code, s => this.onState(s));
+    return true;
+  }
+  leaveLocal() {
+    if (this.unsub) this.unsub();
+    clearTimeout(this.botTimer); clearTimeout(this.stuckTimer);
+    localStorage.removeItem('bg.code');
+    this.s = null; this.code = null; this.menu = false; this.sel = null; this.plan = null;
+    this.renderHome();
+  }
+
+  /* ----- Zustandsänderung aus dem Speicher ----- */
+  onState(s) {
+    if (!s) { this.toast('Spiel existiert nicht mehr.'); this.leaveLocal(); return; }
+    this.s = s; this.stuck = false;
+    if (!s.dice || s.players[s.turn].id !== this.me) this.sel = null;
+    this.render();
+    this.schedule();
+    if (s.phase === 'finished') this.recordFinished();
+  }
+  async recordFinished() {
+    const s = this.s, id = `${s.code}-${s.startedAt || s.createdAt}`;
+    if (this.recordedId === id) return;
+    this.recordedId = id;
+    try { await this.store.recordResult(BgRanking.entryFrom(s)); }
+    catch (e) { this.recordedId = null; console.warn('Ergebnis nicht gespeichert', e); }
+  }
+  // Computerzüge treibt der Host an: würfeln, dann Stein für Stein ziehen
+  schedule() {
+    clearTimeout(this.botTimer); clearTimeout(this.stuckTimer);
+    const s = this.s;
+    if (!(s.phase === 'playing' && s.players[s.turn].bot)) return;
+    const seq = s.seq;
+    if (s.hostId === this.me) {
+      const delay = !s.dice ? 900 : s.noMove ? 1400 : 700;
+      this.botTimer = setTimeout(() => this.driverStep(seq), delay);
+    } else {
+      this.stuckTimer = setTimeout(() => {
+        if (this.s && this.s.seq === seq) { this.stuck = true; this.render(); }
+      }, 9000);
+    }
+  }
+  async driverStep(seq, attempt = 0) {
+    try {
+      const cur = this.s;
+      if (!cur || cur.seq !== seq || cur.phase !== 'playing') return;
+      const p = cur.players[cur.turn];
+      if (!p.bot) return;
+      if (!cur.dice) { await this.store.act(this.code, s => { if (s.seq !== seq) return false; BgEngine.roll(s, p.id); }); return; }
+      if (cur.noMove) { await this.store.act(this.code, s => { if (s.seq !== seq) return false; BgEngine.pass(s, p.id); }); return; }
+      // Zugfolge VOR der Transaktion berechnen (die schwere KI rechnet bis zu einigen 100 ms)
+      const key = `${cur.gameNo}-${cur.turnNo}`;
+      if (!this.plan || this.plan.key !== key || !this.plan.moves.length)
+        this.plan = { key, moves: BgEngine.botPlan(JSON.parse(JSON.stringify(cur))).slice() };
+      const mv = this.plan.moves[0];
+      await this.store.act(this.code, s => { if (s.seq !== seq) return false; BgEngine.move(s, p.id, mv); });
+      this.plan.moves.shift();
+    } catch (e) {
+      console.warn('Computerzug fehlgeschlagen', e);
+      this.plan = null;
+      if (attempt < 3 && this.s && this.s.seq === seq) this.botTimer = setTimeout(() => this.driverStep(seq, attempt + 1), 1200);
+    }
+  }
+  // Wächter: bleibt das Spiel als Host hängen, wird neu angestoßen
+  watchdog() {
+    setInterval(() => {
+      const s = this.s;
+      if (!s || s.hostId !== this.me) return;
+      if (this.lastSeq !== s.seq) { this.lastSeq = s.seq; this.lastChange = Date.now(); return; }
+      if (Date.now() - this.lastChange > 6000) { this.lastChange = Date.now(); this.schedule(); }
+    }, 3000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && this.s) this.schedule(); });
+  }
+  async act(fn) {
+    try { await this.store.act(this.code, fn); } catch (e) { this.toast(e.message || 'Fehler'); }
+  }
+
+  /* ----- Klicks (Event-Delegation über data-act) ----- */
+  onClick(e) {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    const fn = this['do_' + el.dataset.act];
+    if (fn) fn.call(this, el.dataset.val, el);
+  }
+  readName() {
+    const v = (document.getElementById('name').value || '').trim().slice(0, 14);
+    if (!v) { this.toast('Bitte zuerst einen Namen eingeben.'); return null; }
+    this.name = v; localStorage.setItem('bg.name', v); localStorage.setItem('wizard.name', v);
+    return v;
+  }
+  async do_new() {
+    const name = this.readName(); if (!name) return;
+    try { const code = await this.store.create(this.me, name); await this.enter(code); } catch (e) { this.toast(e.message); }
+  }
+  async do_join() {
+    const name = this.readName(); if (!name) return;
+    const code = (document.getElementById('code').value || '').trim().toUpperCase();
+    if (code.length !== 5) { this.toast('Der Code hat 5 Zeichen.'); return; }
+    await this.enter(code);
+  }
+  do_level(v)  { this.act(s => BgEngine.setSetting(s, this.me, 'level', v)); }
+  do_bestof(v) { this.act(s => BgEngine.setSetting(s, this.me, 'bestOf', parseInt(v, 10))); }
+  do_start()   { this.act(s => BgEngine.start(s, this.me)); }
+  do_lobby()   { this.act(s => BgEngine.backToLobby(s, this.me)); }
+  do_takeover(){ this.stuck = false; this.act(s => { s.hostId = this.me; }); }
+  do_roll()    { this.act(s => BgEngine.roll(s, this.me)); }
+  do_pass()    { this.act(s => BgEngine.pass(s, this.me)); }
+  do_undo()    { this.sel = null; this.act(s => BgEngine.undo(s, this.me)); }
+  do_next()    { const seq = this.s.seq; this.act(s => { if (s.seq !== seq) return false; BgEngine.nextGame(s); }); }
+  // Feld, Bar oder "off" angetippt: erst Stein wählen, dann Ziel wählen
+  do_pt(v) {
+    const s = this.s, seat = this.seat();
+    if (s.phase !== 'playing' || s.players[s.turn].id !== this.me) { this.toast('Du bist nicht am Zug.'); return; }
+    if (!s.dice) { this.toast('Bitte zuerst würfeln.'); return; }
+    if (s.noMove) { this.toast('Kein Zug möglich – tippe auf „Weiter“.'); return; }
+    const legal = BgEngine.legal(s, seat);
+    const to = (v === 'bar' || v === 'off') ? v : parseInt(v, 10);
+    if (this.sel !== null) {
+      const cand = legal.filter(m => m.from === this.sel && m.to === to).sort((a, b) => a.die - b.die)[0];
+      if (cand) { this.sel = null; this.act(st => BgEngine.move(st, this.me, cand)); return; }
+    }
+    if (to !== 'off' && legal.some(m => m.from === to)) { this.sel = this.sel === to ? null : to; this.render(); return; }
+    this.sel = null; this.render();
+    this.toast('Von hier ist kein Zug möglich.');
+  }
+  do_menu()  { this.menu = true; this.render(); }
+  do_close() { this.menu = false; this.render(); }
+  async do_leave() {
+    if (this.s && this.s.phase === 'lobby') { try { await this.store.act(this.code, s => BgEngine.leave(s, this.me)); } catch (e) {} }
+    this.leaveLocal();
+  }
+  do_share() {
+    const url = location.origin + location.pathname + '?code=' + this.code;
+    const text = 'Backgammon spielen – Beitrittscode: ' + this.code;
+    if (navigator.share) navigator.share({ title: 'Backgammon', text, url }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(() => this.toast('Code kopiert'));
+  }
+  toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+  // Mein Platz (0 = hell, 1 = dunkel); Zuschauer sehen die Sicht von Platz 0
+  seat() { const i = this.s.players.findIndex(p => p.id === this.me); return i < 0 ? 0 : i; }
+
+  /* ----- Gemerkte Spiele (nur auf diesem Gerät) ----- */
+  games()        { try { return JSON.parse(localStorage.getItem('bg.games') || '[]'); } catch (e) { return []; } }
+  remember(code) { const l = this.games().filter(g => g.code !== code); l.unshift({ code, ts: Date.now() }); localStorage.setItem('bg.games', JSON.stringify(l.slice(0, 8))); }
+  forget(code)   { localStorage.setItem('bg.games', JSON.stringify(this.games().filter(g => g.code !== code))); }
+  do_open(code)   { if (this.readName()) this.enter(code); }
+  do_forget(code) { this.forget(code); this.renderHome(); }
+
+  /* ----- Bestenliste ----- */
+  async do_ranking() {
+    this.rankTab = 'table'; this.rankList = null; this.showRank();
+    try { this.rankList = await this.store.loadResults(); } catch (e) { this.rankList = []; this.toast(e.message); }
+    this.showRank();
+  }
+  do_rtab(v)  { this.rankTab = v; this.showRank(); }
+  do_rclose() { document.getElementById('rank').innerHTML = ''; }
+  showRank() {
+    const list = this.rankList, me = (this.name || '').toLowerCase();
+    const fmt = t => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    let body;
+    if (!list) body = '<p class="hint">Lade …</p>';
+    else if (!list.length) body = '<p class="hint">Noch keine beendeten Spiele. Sobald ein Spiel bis zum Ende gespielt wurde, erscheint es hier.</p>';
+    else if (this.rankTab === 'games') {
+      body = list.slice(0, 30).map(e => `<div style="padding:8px 0;border-bottom:1px solid #ffffff20">
+        <div class="hint">${fmt(e.date)} · ${e.bestOf === 1 ? '1 Partie' : 'Best of ' + e.bestOf} · Computer: ${LEVELS[e.level] || '–'}</div>
+        <div>${esc(e.players[0].name)}${e.players[0].bot ? ' 🤖' : ''} <b>${e.players[0].wins}</b> : <b>${e.players[1].wins}</b> ${esc(e.players[1].name)}${e.players[1].bot ? ' 🤖' : ''}</div></div>`).join('');
+    } else {
+      const rows = BgRanking.table(list).map((r, i) => `<tr class="${r.name.toLowerCase() === me ? 'first' : ''}">
+        <td>${i + 1}. ${esc(r.name)}</td><td>${r.games}</td><td>${r.wins}</td><td>${r.losses}</td></tr>`).join('');
+      body = `<table><tr><th>Name</th><th>Spiele</th><th>Siege</th><th>Niederl.</th></tr>${rows}</table>
+        <p class="hint">Gewertet werden nur beendete Spiele, Zuordnung über den Namen. Der Computer ist nicht in der Rangliste.</p>`;
+    }
+    document.getElementById('rank').innerHTML = `<div class="overlay"><div class="panel"><h2>🏆 Bestenliste Backgammon</h2>
+      <div class="seg" style="margin-bottom:10px">
+        <button class="${this.rankTab === 'table' ? 'on' : ''}" data-act="rtab" data-val="table">Rangliste</button>
+        <button class="${this.rankTab === 'games' ? 'on' : ''}" data-act="rtab" data-val="games">Spiele</button></div>
+      ${body}<button class="btn primary" data-act="rclose">Schließen</button></div></div>`;
+  }
+
+  /* ----- Rendering ----- */
+  render() {
+    if (!this.s) return this.renderHome();
+    if (this.s.phase === 'lobby') return this.renderLobby();
+    return this.renderGame();
+  }
+  savedHtml() {
+    const list = this.games();
+    if (!list.length) return '';
+    setTimeout(() => list.forEach(g => this.store.peek(g.code).then(st => {
+      const el = document.getElementById('gi-' + g.code); if (!el) return;
+      el.textContent = !st ? 'nicht mehr vorhanden' : st.phase === 'lobby' ? 'Lobby' : st.phase === 'finished' ? 'beendet'
+        : `Partie ${st.gameNo} · ${st.scores[st.players[0].id]} : ${st.scores[st.players[1].id]}`;
+    })), 0);
+    return `<h3 style="margin:20px 0 6px">Meine Spiele</h3><ul class="plist">` + list.map(g => `<li>
+      <div style="flex:1"><b style="letter-spacing:2px">${esc(g.code)}</b><div class="hint" id="gi-${esc(g.code)}">…</div></div>
+      <button class="btn small primary" data-act="open" data-val="${esc(g.code)}">Fortsetzen</button>
+      <button class="btn small" data-act="forget" data-val="${esc(g.code)}">✕</button></li>`).join('') + '</ul>';
+  }
+  renderHome() {
+    const prefill = new URLSearchParams(location.search).get('code') || '';
+    this.root.innerHTML = `
+      <div class="home">
+        <a class="back" href="./">← Alle Spiele</a>
+        <h1>Backgammon</h1>
+        <p class="sub">Das Brettspiel für 2 – gegen Freunde oder den Computer</p>
+        <label>Dein Name</label>
+        <input id="name" class="field" maxlength="14" placeholder="Name" value="${esc(this.name)}">
+        <button class="btn primary" data-act="new">Neues Spiel erstellen</button>
+        <div class="or">oder mit Code beitreten</div>
+        <input id="code" class="field" maxlength="5" placeholder="Beitrittscode" autocapitalize="characters"
+               autocomplete="off" value="${esc(prefill.toUpperCase())}" style="text-transform:uppercase;letter-spacing:4px;text-align:center">
+        <button class="btn" data-act="join">Beitreten</button>
+        ${this.savedHtml()}
+        <button class="btn" style="margin-top:14px" data-act="ranking">🏆 Bestenliste</button>
+        <p class="hint" style="margin-top:18px">Allein spielen: Spiel erstellen und starten – dann spielt der Computer mit.
+        Zu zweit: Code teilen, der Mitspieler tritt bei.</p>
+        ${USE_FIREBASE ? '' : '<p class="hint" style="color:#ffb74d">Testmodus: Firebase ist noch nicht eingetragen – das Spiel läuft nur auf diesem Gerät.</p>'}
+      </div>`;
+  }
+  renderLobby() {
+    const s = this.s, isHost = s.hostId === this.me, humans = s.players.length;
+    const seg = (act, opts, cur) => `<div class="seg ${isHost ? '' : 'off'}">` +
+      opts.map(([v, l]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-act="${act}" data-val="${v}">${l}</button>`).join('') + '</div>';
+    this.root.innerHTML = `
+      <div class="lobby">
+        <div class="codebox">Beitrittscode<b class="code">${esc(s.code)}</b><button class="btn small" data-act="share">Code teilen</button></div>
+        <h3 style="margin:0">Spieler (${humans})</h3>
+        <ul class="plist">${s.players.map(p => `<li><span class="dot" style="--pc:${p.color}"></span>${esc(p.name)}
+          ${p.id === s.hostId ? '<span class="hint">· Host</span>' : ''}${p.id === this.me ? '<span class="hint">· du</span>' : ''}</li>`).join('')}
+          ${humans < 2 ? '<li class="hint">Zweiter Platz: Computer (oder Mitspieler per Code)</li>' : ''}</ul>
+        ${humans < 2 ? `<div class="setting">Schwierigkeit des Computers</div>${seg('level', Object.entries(LEVELS), s.settings.level)}` : ''}
+        <div class="setting">Spiellänge</div>
+        ${seg('bestof', [[1, '1 Partie'], [3, 'Best of 3'], [5, 'Best of 5']], s.settings.bestOf)}
+        ${isHost ? '<button class="btn primary" style="margin-top:14px" data-act="start">Spiel starten</button>'
+                 : '<p class="hint" style="text-align:center">Warte, bis der Host das Spiel startet …</p>'}
+        <button class="btn" style="margin-top:8px" data-act="leave">Verlassen</button>
+      </div>`;
+  }
+
+  /* ----- Spielansicht ----- */
+  // Stapel aus Steinen eines Feldes (max. 5 sichtbar, bei mehr steht die Anzahl auf dem letzten)
+  stackHtml(count, cls) {
+    const n = Math.abs(count), show = Math.min(n, 5);
+    let h = '';
+    for (let k = 0; k < show; k++) h += `<div class="ck ${cls}">${k === 4 && n > 5 ? n : ''}</div>`;
+    return h;
+  }
+  // Würfelbild
+  dieHtml(v, cls) {
+    const on = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[v];
+    return `<div class="die ${cls}">${Array.from({ length: 9 }, (_, i) => `<i class="${on.includes(i) ? 'on' : ''}"></i>`).join('')}</div>`;
+  }
+  boardHtml(legal) {
+    const s = this.s, seat = this.seat();
+    const src = new Set(legal.map(m => m.from));
+    const dst = new Set(this.sel === null ? [] : legal.filter(m => m.from === this.sel).map(m => m.to));
+    // Meine Zielfelder liegen immer unten rechts
+    const top = seat === 0 ? [[12, 13, 14, 15, 16, 17], [18, 19, 20, 21, 22, 23]] : [[11, 10, 9, 8, 7, 6], [5, 4, 3, 2, 1, 0]];
+    const bot = seat === 0 ? [[11, 10, 9, 8, 7, 6], [5, 4, 3, 2, 1, 0]] : [[12, 13, 14, 15, 16, 17], [18, 19, 20, 21, 22, 23]];
+    const cell = i => {
+      const c = s.pts[i];
+      const cls = ['pt', i % 2 ? 'o' : 'e', src.has(i) ? 'src' : '', this.sel === i ? 'sel' : '', dst.has(i) ? 'dst' : ''].join(' ');
+      return `<button class="${cls}" data-act="pt" data-val="${i}"><div class="stack">${this.stackHtml(c, c > 0 ? 'w' : 'b')}</div></button>`;
+    };
+    const mineCls = seat === 0 ? 'w' : 'b', oppCls = seat === 0 ? 'b' : 'w';
+    const barCell = (mine) => {
+      const n = s.bar[mine ? seat : 1 - seat];
+      const extra = mine ? ['pt bar', src.has('bar') ? 'src' : '', this.sel === 'bar' ? 'sel' : ''].join(' ') : 'pt bar';
+      return `<button class="${extra}" ${mine ? 'data-act="pt" data-val="bar"' : ''}><div class="stack">${this.stackHtml(n, mine ? mineCls : oppCls)}</div></button>`;
+    };
+    const half = (rows, cls, mine) => `<div class="half ${cls}">${rows[0].map(cell).join('')}${barCell(mine)}${rows[1].map(cell).join('')}</div>`;
+    return `<div class="board">${half(top, 'top', false)}${half(bot, 'bot', true)}</div>`;
+  }
+  statusText() {
+    const s = this.s;
+    if (s.phase === 'gameEnd') return s.msg;
+    const actor = s.players[s.turn], mine = actor.id === this.me;
+    if (!s.dice) return mine ? 'Du bist dran – würfle!' : `${actor.name} ist am Zug …`;
+    if (s.noMove) return mine ? 'Kein Zug möglich.' : `${actor.name} kann nicht ziehen.`;
+    return mine ? (this.sel === null ? 'Wähle einen Stein' : 'Wähle das Zielfeld') : `${actor.name} zieht …`;
+  }
+  lastText() {
+    const s = this.s, l = s.last;
+    if (s.phase !== 'playing' || !l || s.dice) return '';
+    const R = BgRules, f = (x, p) => x === 'bar' ? 'Bar' : x === 'off' ? 'Raus' : R.dist(p, x);
+    const mv = l.moves.length ? ' (' + l.moves.map(m => `${f(m.from, l.p)}→${f(m.to, l.p)}`).join(', ') + ')' : ' – kein Zug möglich';
+    return `Zuletzt: ${esc(s.players[l.p].name)} würfelte ${l.roll[0]}-${l.roll[1]}${mv}`;
+  }
+  renderGame() {
+    const s = this.s, seat = this.seat();
+    const myTurn = s.phase === 'playing' && s.players[s.turn].id === this.me;
+    const legal = myTurn && s.dice && !s.noMove ? BgEngine.legal(s, seat) : [];
+    const panel = (p, i) => `<div class="pl ${s.phase === 'playing' && s.turn === i ? 'turn' : ''}" style="border-left:6px solid ${p.color}">
+      <div class="pn">${esc(p.name)}${p.bot ? ' 🤖' : ''}</div>
+      <div class="ps"><b>${s.scores[p.id]}</b> · Augen ${BgEngine.pips(s, i)} · raus ${s.off[i]}</div></div>`;
+    // Würfelanzeige: benutzte Würfel abgedunkelt
+    let dice = '';
+    if (s.roll) {
+      const all = s.roll[0] === s.roll[1] ? [s.roll[0], s.roll[0], s.roll[0], s.roll[0]] : s.roll.slice();
+      const rem = (s.dice || []).slice();
+      dice = all.map(v => { const k = rem.indexOf(v); if (k >= 0) { rem.splice(k, 1); return this.dieHtml(v, 'mine'); } return this.dieHtml(v, 'used'); }).join('');
+    }
+    let actions = '';
+    if (s.phase === 'gameEnd') actions = `<button class="btn primary" data-act="next">${BgEngine.isOver(s) ? 'Endergebnis' : 'Nächste Partie'}</button>`;
+    else if (myTurn && !s.dice) actions = '<button class="btn primary" data-act="roll">🎲 Würfeln</button>';
+    else if (myTurn && s.noMove) actions = '<button class="btn primary" data-act="pass">Weiter</button>';
+    else if (myTurn && s.moves && s.moves.length) actions = '<button class="btn" data-act="undo">↶ Züge zurücknehmen</button>';
+    const offBtn = this.sel !== null && legal.some(m => m.from === this.sel && m.to === 'off')
+      ? '<button class="btn" style="margin:6px 0;border-color:var(--gold)" data-act="pt" data-val="off">Stein herauswürfeln (ablegen)</button>' : '';
+    this.root.innerHTML = `
+      <div class="game">
+        <div class="top"><div class="round">Partie ${s.gameNo}${s.settings.bestOf > 1 ? ' von max. ' + s.settings.bestOf : ''}</div>
+          <button class="iconbtn" data-act="menu">☰</button></div>
+        <div class="score">${panel(s.players[0], 0)}${panel(s.players[1], 1)}</div>
+        ${this.stuck ? '<div class="banner"><span>Computer hängt? Der Host ist evtl. offline.</span><button class="btn small primary" data-act="takeover">Host übernehmen</button></div>' : ''}
+        <div class="status">${esc(this.statusText())}</div>
+        ${this.boardHtml(legal)}
+        <div class="dicebar">${dice}</div>
+        ${offBtn}
+        <div class="actions">${actions}</div>
+        <div class="last hint">${this.lastText()}</div>
+        ${this.overlayHtml()}
+      </div>`;
+  }
+  overlayHtml() {
+    const s = this.s;
+    if (s.phase === 'finished') return this.finishedHtml();
+    if (this.menu) {
+      const isHost = s.hostId === this.me;
+      return `<div class="overlay"><div class="panel"><h2>Menü</h2>
+        <p class="hint">Beitrittscode: <b style="color:var(--gold);letter-spacing:3px">${esc(s.code)}</b> · Computer: ${LEVELS[s.settings.level]}</p>
+        <p class="hint">Du ziehst auf dem Brett immer nach unten rechts ins Ziel. Die Zahl neben „Augen“ ist die Restdistanz.</p>
+        <button class="btn" data-act="ranking">🏆 Bestenliste</button>
+        <button class="btn" data-act="share">Code teilen</button>
+        ${isHost ? '' : '<button class="btn" data-act="takeover">Host übernehmen (Computerzüge steuern)</button>'}
+        <button class="btn" data-act="leave">Zur Startseite (Spiel bleibt gespeichert)</button>
+        <button class="btn primary" data-act="close">Schließen</button></div></div>`;
+    }
+    return '';
+  }
+  finishedHtml() {
+    const s = this.s, isHost = s.hostId === this.me, w = BgEngine.matchWinner(s);
+    const [a, b] = s.players;
+    return `<div class="overlay"><div class="panel"><h2>🏆 ${esc(BgEngine.name(s, w))} gewinnt!</h2>
+      <table><tr class="${w === a.id ? 'first' : ''}"><td>${esc(a.name)}${a.bot ? ' 🤖' : ''}</td><td><b>${s.scores[a.id]}</b></td></tr>
+      <tr class="${w === b.id ? 'first' : ''}"><td>${esc(b.name)}${b.bot ? ' 🤖' : ''}</td><td><b>${s.scores[b.id]}</b></td></tr></table>
+      <button class="btn" data-act="ranking">🏆 Bestenliste</button>
+      ${isHost ? '<button class="btn primary" data-act="lobby">Neues Spiel (zurück zur Lobby)</button>'
+               : '<p class="hint" style="text-align:center">Der Host kann ein neues Spiel starten.</p>'}
+      <button class="btn" data-act="leave">Verlassen</button></div></div>`;
+  }
+}
+
+/* ---------- Start ---------- */
+const store = USE_FIREBASE ? new FirebaseStore(FIREBASE_CONFIG) : new LocalStore();
+const fitHeight = () => document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
+fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', fitHeight);
+new App(store).boot();
+</script>
+</body>
+</html>
