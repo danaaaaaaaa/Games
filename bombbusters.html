@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bomb Busters">
+<meta name="theme-color" content="#1c2230">
+<title>Bomb Busters</title>
+<style>
+:root{--bg:#1c2230;--bg2:#2a3347;--gold:#f4c542;--blue:#3b82c4;--yel:#f4c542;--red:#d6453d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overscroll-behavior:none}
+#app{height:var(--app-h,100dvh);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 8px);overflow:hidden}
+button{font:inherit;color:inherit}
+input{font:inherit}
+
+/* ---------- Allgemeine Bausteine ---------- */
+.btn{display:block;width:100%;padding:13px;border-radius:12px;border:1px solid #ffffff40;background:#ffffff18;font-weight:600;font-size:16px}
+.btn.primary{background:var(--gold);color:#222;border-color:var(--gold)}
+.btn.danger{background:var(--red);border-color:var(--red)}
+.btn.small{display:inline-block;width:auto;padding:8px 14px;font-size:14px}
+input.field{width:100%;padding:13px;border-radius:12px;border:1px solid #ffffff40;background:#00000030;color:#fff;font-size:17px;margin:6px 0 12px}
+.hint{opacity:.65;font-size:13px;line-height:1.4}
+.or{text-align:center;opacity:.6;margin:12px 0}
+h1{margin:6px 0 0;font-size:34px;text-align:center}
+.sub{text-align:center;opacity:.7;margin:4px 0 22px}
+.back{display:inline-block;color:#fff;opacity:.7;text-decoration:none;font-size:14px;margin-bottom:4px}
+.home,.lobby{max-width:460px;width:100%;margin:0 auto;overflow-y:auto}
+
+/* ---------- Lobby ---------- */
+.codebox{background:#00000030;border-radius:14px;padding:14px;text-align:center;margin:8px 0 14px}
+.codebox .code{display:block;font-size:40px;letter-spacing:8px;margin:4px 0 8px;color:var(--gold)}
+.plist{list-style:none;padding:0;margin:6px 0 14px}
+.plist li{display:flex;align-items:center;gap:10px;background:#ffffff12;border-radius:10px;padding:10px 12px;margin-bottom:6px}
+.setting{margin:12px 0 4px;font-size:14px;opacity:.8}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 0;min-width:44px;padding:11px 0;border-radius:10px;border:1px solid #ffffff40;background:#ffffff10;font-weight:600;font-size:15px}
+.seg button.on{background:var(--gold);color:#222;border-color:var(--gold)}
+.seg.off{opacity:.55;pointer-events:none}
+
+/* ---------- Spielansicht ---------- */
+.game{max-width:440px;width:100%;margin:0 auto;display:flex;flex-direction:column;flex:1;min-height:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top .round{font-weight:700;font-size:15px}
+.iconbtn{width:42px;height:42px;border-radius:12px;border:1px solid #ffffff40;background:#ffffff18;font-size:20px}
+.fuse{display:flex;gap:5px;align-items:center;margin:6px 0}
+.fuse i{flex:1;height:10px;border-radius:5px;background:#ffffff22}
+.fuse i.on{background:var(--red)}
+.stage{flex:1;min-height:0;overflow-y:auto;padding-bottom:6px}
+.prow{background:#00000028;border-radius:12px;padding:6px 8px;margin-bottom:6px;border:2px solid transparent}
+.prow.turn{border-color:var(--gold);background:#f4c54222}
+.prow.me{background:#3b82c422}
+.pname{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:4px}
+.pname span:last-child{font-weight:400;opacity:.7}
+.stand{display:flex;gap:2px;margin:2px 0}
+.w{flex:1 1 0;min-width:0;max-width:34px;height:38px;border-radius:5px;border:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:13px;position:relative;color:#fff}
+.w.blue{background:var(--blue)} .w.yellow{background:var(--yel);color:#222} .w.red{background:var(--red)}
+.w.hid{background:#4a556e;color:#ffffffaa;font-weight:600}
+.w.hid.info{background:#4a556e;box-shadow:inset 0 0 0 2px var(--gold);color:var(--gold)}
+.w.cut{opacity:.35;height:38px}
+.w.cut::after{content:"";position:absolute;left:3px;right:3px;top:50%;height:2px;background:#fff;transform:rotate(-20deg)}
+.w.sel{outline:3px solid var(--gold);outline-offset:1px}
+.w.mine-i::before{content:"";position:absolute;top:2px;right:2px;width:5px;height:5px;border-radius:50%;background:#fff}
+.picker{background:#00000040;border-radius:12px;padding:8px 10px;margin:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{min-width:42px;padding:9px 8px;border-radius:9px;border:1px solid #ffffff55;background:var(--blue);font-weight:800;font-size:16px;text-align:center}
+.chip.yellow{background:var(--yel);color:#222;border-color:var(--yel)}
+.chip.solo{background:#ffffff18;font-size:14px;font-weight:600}
+.status{text-align:center;min-height:20px;font-size:15px;color:var(--gold);margin:4px 0}
+.log{font-size:12px;opacity:.75;line-height:1.35;min-height:32px}
+.markers{font-size:12px;opacity:.75;margin:2px 0}
+.banner{background:#b3261e;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+
+/* ---------- Overlays ---------- */
+.overlay{position:fixed;inset:0;background:#000000b8;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 14px);z-index:10}
+.panel{background:#1f2940;border:1px solid #ffffff30;border-radius:16px;padding:16px;width:100%;max-width:480px;max-height:100%;overflow:auto}
+.panel h2{margin:0 0 10px;font-size:20px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 4px;text-align:center;border-bottom:1px solid #ffffff20}
+th:first-child,td:first-child{text-align:left}
+.first td{color:var(--gold);font-weight:700}
+.panel .btn{margin-top:10px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:#000000d0;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90%;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<div id="rank"></div>
+
+<!-- =====================================================================
+     TEIL 1: SPIELLOGIK (ohne Oberfläche und ohne Firebase)
+     Klassen: Wire, BbRules, BbRanking, BbEngine, BbAi (Easy/Medium/Hard)
+     Kooperatives Spiel: Alle Spieler arbeiten zusammen, Drähte werden nur über Ansagen "geschnitten".
+     ===================================================================== -->
+<script>
+"use strict";
+
+const LEVELS = { easy: 'Leicht', medium: 'Mittel', hard: 'Schwer' };
+// Fehlversuche, bis die Bombe explodiert (mehr Spieler = mehr Spielraum)
+const MISTAKE_LIMIT = { 2: 5, 3: 6, 4: 7, 5: 8 };
+// Missionen (eigene Zusammenstellung): blue = höchste blaue Zahl, yellow/red = Anzahl gelber/roter Drähte
+const MISSIONS = [
+  { n: 1, name: 'Training 1', blue: 6,  yellow: 0, red: 0 },
+  { n: 2, name: 'Training 2', blue: 9,  yellow: 0, red: 0 },
+  { n: 3, name: 'Training 3', blue: 12, yellow: 0, red: 0 },
+  { n: 4, name: 'Gelbe Drähte', blue: 12, yellow: 2, red: 0 },
+  { n: 5, name: 'Rote Gefahr',  blue: 12, yellow: 0, red: 2 },
+  { n: 6, name: 'Gemischt',     blue: 12, yellow: 2, red: 2 },
+  { n: 7, name: 'Experte',      blue: 12, yellow: 4, red: 3 }
+];
+
+/* ---------- Draht-Schlüssel ----------
+   Jeder Draht hat eine ganze Zahl k: blau n -> n*10, gelb n -> n*10+1 (liegt zwischen n und n+1), rot n -> n*10+5.
+   Sortiert wird nach k. Geraten wird eine blaue Zahl (1-12) oder 'Y' (gelb). */
+class Wire {
+  static isBlue(k)   { return k % 10 === 0; }
+  static isYellow(k) { return k % 10 === 1; }
+  static isRed(k)    { return k % 10 === 5; }
+  static num(k)      { return Math.floor(k / 10); }
+  static label(k)    { return Wire.isBlue(k) ? String(Wire.num(k)) : Wire.isYellow(k) ? 'Y' : 'R'; }
+  // Passt ein Tipp (Zahl oder 'Y') zu diesem Draht?
+  static matches(guess, k) { return guess === 'Y' ? Wire.isYellow(k) : k === guess * 10; }
+  // Tipp-Wert eines Drahts (für Infomarker): blaue Zahl oder 'Y'
+  static guessOf(k)  { return Wire.isYellow(k) ? 'Y' : Wire.num(k); }
+}
+
+/* ---------- Abfragen auf dem Spielzustand ---------- */
+class BbRules {
+  static owner(s, t)   { return s.sOwner[s.tiles[t].g]; }
+  static uncut(s)      { return s.tiles.map((t, i) => t.c ? -1 : i).filter(i => i >= 0); }
+  static mine(s, me)   { return BbRules.uncut(s).filter(i => BbRules.owner(s, i) === me); }
+  static targets(s, me){ return BbRules.uncut(s).filter(i => BbRules.owner(s, i) !== me); }
+  // Werte, die ich für einen Zweier-Schnitt ansagen darf (nur was ich selbst in der Hand halte)
+  static held(s, me) {
+    const out = new Set();
+    BbRules.mine(s, me).forEach(i => { const k = s.tiles[i].k; if (!Wire.isRed(k)) out.add(Wire.guessOf(k)); });
+    return [...out].sort((a, b) => a === 'Y' ? 1 : b === 'Y' ? -1 : a - b);
+  }
+  // Werte, bei denen ich ALLE noch ungeschnittenen Drähte besitze (Solo-Schnitt)
+  static soloOptions(s, me) {
+    const groups = {};
+    BbRules.uncut(s).forEach(i => { const k = s.tiles[i].k; if (!Wire.isRed(k)) (groups[Wire.guessOf(k)] = groups[Wire.guessOf(k)] || []).push(i); });
+    return Object.keys(groups).filter(g => groups[g].length >= 2 && groups[g].every(i => BbRules.owner(s, i) === me))
+      .map(g => g === 'Y' ? 'Y' : parseInt(g, 10));
+  }
+  // Rote Drähte aufdecken: nur wenn ich nichts außer roten Drähten übrig habe
+  static canReveal(s, me) {
+    const m = BbRules.mine(s, me);
+    return m.length > 0 && m.every(i => Wire.isRed(s.tiles[i].k));
+  }
+}
+
+/* ---------- Bestenliste (gemeinsame Missionen) ---------- */
+class BbRanking {
+  static get MAX() { return 500; }
+  static entryFrom(s) {
+    return { id: s.runId, date: Date.now(), mission: s.mission, win: s.phase === 'won', mistakes: s.mistakes, limit: s.limit,
+             level: s.settings.level, players: s.players.map(p => ({ name: p.name, bot: !!p.bot })) };
+  }
+  static add(list, entry) {
+    if (list.some(e => e.id === entry.id)) return false;
+    list.unshift(entry);
+    if (list.length > BbRanking.MAX) list.length = BbRanking.MAX;
+    return true;
+  }
+  // Rangliste je Mensch (Name): gespielte und geschaffte Missionen, höchste geschaffte Mission
+  static table(list) {
+    const rows = {};
+    list.forEach(e => e.players.filter(p => !p.bot).forEach(p => {
+      const k = p.name.toLowerCase(), r = rows[k] = rows[k] || { name: p.name, games: 0, wins: 0, best: 0 };
+      r.games++;
+      if (e.win) { r.wins++; r.best = Math.max(r.best, e.mission); }
+    }));
+    return Object.values(rows).sort((a, b) => b.best - a.best || b.wins - a.wins || a.games - b.games);
+  }
+}
+
+/* ---------- Spiel-Engine ----------
+   State ist reines JSON. tiles: flache Liste { k, g (Halterung), c (geschnitten), i (Infomarker: Zahl oder 'Y' oder null) },
+   nach Halterung gruppiert und je Halterung aufsteigend sortiert. sOwner[g] = Spieler-Index der Halterung g.
+   Phasen: lobby -> playing -> won | lost */
+class BbEngine {
+  static create(code, hostId, hostName) {
+    return { code, seq: 0, phase: 'lobby', hostId, createdAt: Date.now(), updatedAt: Date.now(),
+      settings: { level: 'medium', mission: 1, total: 3 }, players: [{ id: hostId, name: hostName, bot: false }], msg: '', log: [] };
+  }
+  static touch(s)     { s.seq = (s.seq || 0) + 1; s.updatedAt = Date.now(); }
+  static name(s, i)   { return s.players[i] ? s.players[i].name : '?'; }
+
+  /* ----- Lobby ----- */
+  static join(s, id, name) {
+    if (s.players.some(p => p.id === id)) return false;
+    const same = s.players.find(p => !p.bot && p.name.toLowerCase() === name.toLowerCase());
+    if (same) { BbEngine.renameId(s, same.id, id); return; }
+    if (s.phase !== 'lobby') throw new Error('Das Spiel läuft bereits. Zum Wiedereintritt denselben Namen wie vorher verwenden.');
+    if (s.players.length >= 5) throw new Error('Das Spiel ist voll (5 Personen).');
+    s.players.push({ id, name, bot: false });
+  }
+  static leave(s, id) {
+    if (s.phase !== 'lobby') return false;
+    s.players = s.players.filter(p => p.id !== id);
+    if (s.hostId === id && s.players.length) s.hostId = s.players[0].id;
+  }
+  static setSetting(s, pid, key, val) {
+    if (s.phase !== 'lobby') throw new Error('Einstellungen nur in der Lobby.');
+    if (pid !== s.hostId) throw new Error('Nur der Host kann das ändern.');
+    if (key === 'level' && LEVELS[val]) s.settings.level = val;
+    else if (key === 'mission' && val >= 1 && val <= MISSIONS.length) s.settings.mission = val;
+    else if (key === 'total' && val >= 2 && val <= 5) s.settings.total = val;
+    else throw new Error('Ungültige Einstellung.');
+  }
+  static renameId(s, oldId, newId) {
+    s.players.forEach(p => { if (p.id === oldId) p.id = newId; });
+    if (s.hostId === oldId) s.hostId = newId;
+  }
+  // Start: fehlende Plätze füllt der Computer auf (mindestens 2 Spieler, höchstens 5)
+  static start(s, pid) {
+    if (s.phase !== 'lobby') throw new Error('Das Spiel läuft schon.');
+    if (pid !== s.hostId) throw new Error('Nur der Host kann starten.');
+    const humans = s.players.filter(p => !p.bot);
+    const total = Math.max(2, humans.length, s.settings.total);
+    for (let i = 1; humans.length < total; i++) humans.push({ id: 'bot' + i, name: 'Computer ' + i, bot: true });
+    s.players = humans.sort(() => Math.random() - 0.5);          // erster Spieler = Captain
+    s.mission = s.settings.mission;
+    BbEngine.startMission(s);
+  }
+  // Neue Runde mit denselben Spielern (nur Host); Captain wechselt reihum
+  static restart(s, pid, mission) {
+    if (pid !== s.hostId) throw new Error('Nur der Host kann das.');
+    if (s.phase !== 'won' && s.phase !== 'lost') throw new Error('Die Mission läuft noch.');
+    if (!(mission >= 1 && mission <= MISSIONS.length)) throw new Error('Ungültige Mission.');
+    s.players.push(s.players.shift());
+    s.mission = mission;
+    BbEngine.startMission(s);
+  }
+  static backToLobby(s, pid) {
+    if (pid !== s.hostId) throw new Error('Nur der Host kann das.');
+    s.players = s.players.filter(p => !p.bot);
+    for (const k of ['tiles', 'sOwner', 'turn', 'mistakes', 'limit', 'mission', 'yellow', 'red', 'runId']) delete s[k];
+    s.phase = 'lobby'; s.msg = ''; s.log = [];
+  }
+
+  /* ----- Mission aufbauen ----- */
+  static startMission(s) {
+    const M = MISSIONS[s.mission - 1], n = s.players.length;
+    const keys = [];
+    for (let v = 1; v <= M.blue; v++) for (let c = 0; c < 4; c++) keys.push(v * 10);
+    const pickDistinct = (count, add) => {                     // zufällige, verschiedene Zahlen 1..11 für rote/gelbe Drähte
+      const nums = []; for (let v = 1; v <= Math.min(11, M.blue - 1 || 1); v++) nums.push(v);
+      nums.sort(() => Math.random() - 0.5);
+      return nums.slice(0, count).map(v => v * 10 + add).sort((a, b) => a - b);
+    };
+    s.yellow = pickDistinct(M.yellow, 1); s.red = pickDistinct(M.red, 5);
+    s.yellow.concat(s.red).forEach(k => keys.push(k));
+    keys.sort(() => Math.random() - 0.5);
+    // Halterungen: 2 Spieler je 2, bei 3 Spielern hat der Captain 2, sonst je 1
+    s.sOwner = n === 2 ? [0, 0, 1, 1] : n === 3 ? [0, 0, 1, 2] : Array.from({ length: n }, (_, i) => i);
+    const stands = s.sOwner.map(() => []);
+    keys.forEach((k, i) => stands[i % stands.length].push(k));
+    s.tiles = [];
+    stands.forEach((list, g) => list.sort((a, b) => a - b).forEach(k => s.tiles.push({ k, g, c: false, i: null })));
+    // Je Spieler setzt einen Infomarker auf einen blauen Draht (bevorzugt eine Zahl, die er nur einmal hält)
+    BbEngine.placeInfos(s);
+    s.limit = MISTAKE_LIMIT[n]; s.mistakes = 0; s.turn = 0;
+    s.phase = 'playing'; s.msg = ''; s.log = ['Mission ' + s.mission + ' beginnt – ' + s.players[0].name + ' fängt an.'];
+    s.runId = `${s.code}-${Date.now()}`;
+  }
+  // Infomarker setzen (ein Marker je Spieler)
+  static placeInfos(s) {
+    s.tiles.forEach(t => { t.i = null; });
+    s.players.forEach((p, pi) => {
+      const mine = s.tiles.map((t, i) => i).filter(i => BbRules.owner(s, i) === pi && Wire.isBlue(s.tiles[i].k));
+      if (!mine.length) return;
+      const cnt = {}; mine.forEach(i => { cnt[s.tiles[i].k] = (cnt[s.tiles[i].k] || 0) + 1; });
+      const single = mine.filter(i => cnt[s.tiles[i].k] === 1), pool = single.length ? single : mine;
+      const i = pool[Math.floor(Math.random() * pool.length)];
+      s.tiles[i].i = Wire.num(s.tiles[i].k);
+    });
+  }
+
+  /* ----- Aktionen ----- */
+  static check(s, pid) {
+    if (s.phase !== 'playing') throw new Error('Das geht gerade nicht.');
+    if (s.players[s.turn].id !== pid) throw new Error('Du bist nicht am Zug.');
+  }
+  static addLog(s, text) { s.log = (s.log || []).concat([text]).slice(-6); }
+  // Position eines Drahts als Text: "Halterung/Position" (nur zur Anzeige im Protokoll)
+  static where(s, t) {
+    const g = s.tiles[t].g, pos = s.tiles.slice(0, t).filter(x => x.g === g).length + 1;
+    const own = s.sOwner[g], second = s.sOwner.filter(o => o === own).length > 1;
+    return `${BbEngine.name(s, own)}${second ? ' (Halterung ' + (s.sOwner.slice(0, g).filter(o => o === own).length + 1) + ')' : ''}, Draht ${pos}`;
+  }
+  // Zweier-Schnitt: Draht `target` eines Mitspielers wird mit einer Zahl/'Y' getippt, die ich selbst halte
+  static dual(s, pid, target, guess) {
+    BbEngine.check(s, pid);
+    const me = s.turn, t = s.tiles[target];
+    if (!t || t.c) throw new Error('Dieser Draht ist schon geschnitten.');
+    if (BbRules.owner(s, target) === me) throw new Error('Wähle einen Draht eines Mitspielers.');
+    if (!BbRules.held(s, me).includes(guess)) throw new Error('Diesen Wert hältst du nicht selbst.');
+    const where = BbEngine.where(s, target), who = s.players[me].name, g = guess === 'Y' ? 'Gelb' : guess;
+    if (Wire.matches(guess, t.k)) {
+      t.c = true;
+      const mine = BbRules.mine(s, me).find(i => Wire.matches(guess, s.tiles[i].k));
+      s.tiles[mine].c = true;
+      BbEngine.addLog(s, `${who} tippt ${g} bei ${where}: richtig, beide Drähte geschnitten.`);
+    } else if (Wire.isRed(t.k)) {
+      t.c = true;
+      s.phase = 'lost'; s.msg = 'Ein roter Draht wurde geschnitten – die Bombe explodiert!';
+      BbEngine.addLog(s, `${who} tippt ${g} bei ${where}: das war ein ROTER Draht!`);
+      return;
+    } else {
+      s.mistakes++;
+      t.i = Wire.guessOf(t.k);
+      BbEngine.addLog(s, `${who} tippt ${g} bei ${where}: falsch, es war ${t.i === 'Y' ? 'Gelb' : t.i}.`);
+      if (s.mistakes >= s.limit) { s.phase = 'lost'; s.msg = 'Zu viele Fehlversuche – die Bombe explodiert!'; return; }
+    }
+    BbEngine.afterAction(s);
+  }
+  // Solo-Schnitt: alle noch ungeschnittenen Drähte dieses Werts liegen bei mir
+  static solo(s, pid, value) {
+    BbEngine.check(s, pid);
+    const me = s.turn;
+    if (!BbRules.soloOptions(s, me).includes(value)) throw new Error('Solo-Schnitt ist hier nicht möglich.');
+    BbRules.mine(s, me).filter(i => Wire.matches(value, s.tiles[i].k)).forEach(i => { s.tiles[i].c = true; });
+    BbEngine.addLog(s, `${s.players[me].name} schneidet alle ${value === 'Y' ? 'gelben' : value} Drähte allein.`);
+    BbEngine.afterAction(s);
+  }
+  // Rote Drähte aufdecken (nur wenn nur noch rote übrig sind)
+  static reveal(s, pid) {
+    BbEngine.check(s, pid);
+    const me = s.turn;
+    if (!BbRules.canReveal(s, me)) throw new Error('Das geht erst, wenn du nur noch rote Drähte hast.');
+    BbRules.mine(s, me).forEach(i => { s.tiles[i].c = true; });
+    BbEngine.addLog(s, `${s.players[me].name} deckt die roten Drähte auf.`);
+    BbEngine.afterAction(s);
+  }
+  // Gewonnen? Sonst nächster Spieler mit Drähten
+  static afterAction(s) {
+    if (!BbRules.uncut(s).length) { s.phase = 'won'; s.msg = 'Mission geschafft – die Bombe ist entschärft!'; return; }
+    for (let k = 1; k <= s.players.length; k++) {
+      const nx = (s.turn + k) % s.players.length;
+      if (BbRules.mine(s, nx).length) { s.turn = nx; return; }
+    }
+  }
+  // Zug des Computers berechnen (verändert den State nicht)
+  static botDecide(s) {
+    const p = s.players[s.turn];
+    if (s.phase !== 'playing' || !p || !p.bot) throw new Error('Kein Computerspieler am Zug.');
+    return BbAi.create(s.settings.level).choose(s, s.turn);
+  }
+  static botApply(s, a) {
+    const pid = s.players[s.turn].id;
+    if (a.type === 'dual') BbEngine.dual(s, pid, a.target, a.guess);
+    else if (a.type === 'solo') BbEngine.solo(s, pid, a.value);
+    else BbEngine.reveal(s, pid);
+  }
+}
+
+/* ---------- Computer-Mitspieler ----------
+   Jeder Computer kennt nur, was auch ein Mensch wüsste: seine eigenen Drähte, geschnittene Drähte, Infomarker und die
+   Sortierung der Halterungen. Daraus schätzt er, welche Werte ein verdeckter Draht haben kann. */
+class BbAi {
+  static create(level) { return level === 'easy' ? new EasyBbAi() : level === 'hard' ? new HardBbAi() : new MediumBbAi(); }
+  static pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  // Kostenlose Aktionen (kein Risiko): rote Drähte aufdecken, Solo-Schnitt
+  free(s, me) {
+    if (BbRules.canReveal(s, me)) return { type: 'reveal' };
+    const solo = BbRules.soloOptions(s, me);
+    return solo.length ? { type: 'solo', value: solo[0] } : null;
+  }
+  // Wie viele Drähte mit welchem Schlüssel können noch bei den anderen versteckt sein?
+  pool(s, me) {
+    const cnt = {};
+    s.tiles.forEach(t => { cnt[t.k] = (cnt[t.k] || 0) + 1; });
+    s.tiles.forEach((t, i) => {
+      if (t.c || BbRules.owner(s, i) === me) cnt[t.k]--;
+      else if (t.i != null && t.i !== 'Y') cnt[t.i * 10]--;       // Wert ist durch Infomarker bekannt
+    });
+    return cnt;
+  }
+  // Mögliche Schlüssel eines verdeckten Drahts (anhand Sortierung und Infomarker) mit Gewicht
+  candidates(s, me, target, pool) {
+    const t = s.tiles[target];
+    if (t.i != null && t.i !== 'Y') return [[t.i * 10, 1]];
+    let lo = -1, hi = 1e9;
+    for (let j = 0; j < s.tiles.length; j++) {
+      const u = s.tiles[j];
+      if (u.g !== t.g || j === target) continue;
+      const known = u.c ? u.k : (u.i != null && u.i !== 'Y' ? u.i * 10 : null);
+      if (known == null) continue;
+      if (j < target) lo = Math.max(lo, known); else hi = Math.min(hi, known);
+    }
+    const out = [];
+    for (const k in pool) {
+      const kk = +k;
+      if (pool[k] > 0 && kk >= lo && kk <= hi && (t.i !== 'Y' || Wire.isYellow(kk))) out.push([kk, pool[k]]);
+    }
+    return out;
+  }
+  // Alle Zweier-Schnitt-Möglichkeiten mit Erfolgswahrscheinlichkeit
+  options(s, me) {
+    const pool = this.pool(s, me), held = BbRules.held(s, me), opts = [];
+    BbRules.targets(s, me).forEach(target => {
+      const cand = this.candidates(s, me, target, pool);
+      const total = cand.reduce((a, c) => a + c[1], 0);
+      if (!total) return;
+      held.forEach(guess => {
+        const hit = cand.filter(c => Wire.matches(guess, c[0])).reduce((a, c) => a + c[1], 0);
+        opts.push({ type: 'dual', target, guess, p: hit / total, n: cand.length });
+      });
+    });
+    return opts;
+  }
+  choose(s, me) {
+    const f = this.free(s, me); if (f) return f;
+    const o = this.options(s, me);
+    return o.length ? BbAi.pick(o) : { type: 'reveal' };
+  }
+}
+/* Leicht: rät zufällig */
+class EasyBbAi extends BbAi {
+  choose(s, me) {
+    if (BbRules.canReveal(s, me)) return { type: 'reveal' };
+    const targets = BbRules.targets(s, me), held = BbRules.held(s, me);
+    if (!targets.length || !held.length) return this.free(s, me) || { type: 'reveal' };
+    return { type: 'dual', target: BbAi.pick(targets), guess: BbAi.pick(held) };
+  }
+}
+/* Mittel: wählt meist eine aussichtsreiche Option, aber nicht immer die beste */
+class MediumBbAi extends BbAi {
+  choose(s, me) {
+    const f = this.free(s, me); if (f) return f;
+    const o = this.options(s, me);
+    if (!o.length) return { type: 'reveal' };
+    if (Math.random() < 0.2) return BbAi.pick(o);
+    const best = Math.max(...o.map(x => x.p));
+    return BbAi.pick(o.filter(x => x.p >= best * 0.7));
+  }
+}
+/* Schwer: wählt stets die wahrscheinlichste Option (bei Gleichstand die mit den wenigsten Alternativen) */
+class HardBbAi extends BbAi {
+  choose(s, me) {
+    const f = this.free(s, me); if (f) return f;
+    const o = this.options(s, me);
+    if (!o.length) return { type: 'reveal' };
+    const best = Math.max(...o.map(x => x.p));
+    const top = o.filter(x => x.p >= best - 1e-9), minN = Math.min(...top.map(x => x.n));
+    return BbAi.pick(top.filter(x => x.n === minN));
+  }
+}
+</script>
+
+<!-- =====================================================================
+     TEIL 2: SPEICHER (Firebase / lokaler Testmodus) UND OBERFLÄCHE
+     ===================================================================== -->
+<script type="module">
+/* FIREBASE-KONFIGURATION (dasselbe Projekt wie bei den anderen Spielen).
+   Solange apiKey mit "DEIN" beginnt, läuft die App im Testmodus (nur auf diesem Gerät). */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD9TxuIc5MH_uCiDbFJPOKAFd8X-94fJis",
+  authDomain: "games-9132a.firebaseapp.com",
+  projectId: "games-9132a",
+  storageBucket: "games-9132a.firebasestorage.app",
+  messagingSenderId: "228369879520",
+  appId: "1:228369879520:web:a086494f28510315ff9b85"
+};
+/* Gleiche Firestore-Sammlung wie die anderen Spiele (die vorhandene Regel genügt). Spiele: "bb-CODE", Bestenliste: "_bestenliste_bb". */
+const COLLECTION = 'wizard_games';
+const DOC_PREFIX = 'bb-';
+const RANK_DOC = '_bestenliste_bb';
+const USE_FIREBASE = !FIREBASE_CONFIG.apiKey.startsWith('DEIN');
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clean = o => JSON.parse(JSON.stringify(o));
+
+/* ---------- Speicher-Basisklasse ---------- */
+class GameStore {
+  static newCode() {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    return Array.from({ length: 5 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
+  }
+  async create(hostId, name) {
+    for (let i = 0; i < 10; i++) {
+      const code = GameStore.newCode();
+      if (!(await this.exists(code))) { await this.save(code, BbEngine.create(code, hostId, name)); return code; }
+    }
+    throw new Error('Konnte keinen freien Code erzeugen.');
+  }
+}
+
+/* ---------- Firebase (Mehrspieler) ---------- */
+class FirebaseStore extends GameStore {
+  constructor(cfg) { super(); this.cfg = cfg; }
+  async init() {
+    const [appM, fsM, authM] = await Promise.all([
+      import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js'), import(SDK + 'firebase-auth.js')
+    ]);
+    this.fs = fsM;
+    const app = appM.initializeApp(this.cfg);
+    this.db = fsM.getFirestore(app);
+    try {
+      const auth = authM.getAuth(app);
+      this.uid = (await authM.signInAnonymously(auth)).user.uid;
+    } catch (e) {
+      const hints = {
+        'auth/operation-not-allowed': 'Anonyme Anmeldung ist in Firebase nicht aktiviert (Authentication → Anmeldemethode → Anonym).',
+        'auth/configuration-not-found': 'Authentication ist im Firebase-Projekt noch nicht eingerichtet.',
+        'auth/invalid-api-key': 'Der apiKey in FIREBASE_CONFIG ist ungültig.'
+      };
+      throw new Error('Anmeldung fehlgeschlagen: ' + (hints[e.code] || e.code || e.message));
+    }
+    return this.uid;
+  }
+  ref(code) { return this.fs.doc(this.db, COLLECTION, DOC_PREFIX + code); }
+  rankRef() { return this.fs.doc(this.db, COLLECTION, RANK_DOC); }
+  friendly(e) {
+    if (e && e.code === 'permission-denied') return 'Keine Berechtigung – bitte Firestore-Regeln prüfen.';
+    return e && e.message ? e.message : 'Verbindungsfehler';
+  }
+  async exists(code) { try { return (await this.fs.getDoc(this.ref(code))).exists(); } catch (e) { throw new Error(this.friendly(e)); } }
+  async save(code, state) { try { await this.fs.setDoc(this.ref(code), clean(state)); } catch (e) { throw new Error(this.friendly(e)); } }
+  async peek(code) { try { const d = await this.fs.getDoc(this.ref(code)); return d.exists() ? d.data() : null; } catch (e) { return null; } }
+  async act(code, fn) {
+    try {
+      await this.fs.runTransaction(this.db, async tx => {
+        const snap = await tx.get(this.ref(code));
+        if (!snap.exists()) throw new Error('Spiel nicht gefunden.');
+        const s = snap.data();
+        if (fn(s) === false) return;
+        BbEngine.touch(s);
+        tx.set(this.ref(code), clean(s));
+      });
+    } catch (e) { throw new Error(this.friendly(e)); }
+  }
+  subscribe(code, cb) {
+    return this.fs.onSnapshot(this.ref(code), snap => cb(snap.exists() ? snap.data() : null), e => console.warn('Snapshot-Fehler', e));
+  }
+  async loadResults() {
+    try { const d = await this.fs.getDoc(this.rankRef()); return d.exists() ? (d.data().entries || []) : []; }
+    catch (e) { throw new Error(this.friendly(e)); }
+  }
+  async recordResult(entry) {
+    try {
+      await this.fs.runTransaction(this.db, async tx => {
+        const snap = await tx.get(this.rankRef());
+        const entries = snap.exists() ? (snap.data().entries || []) : [];
+        if (BbRanking.add(entries, entry)) tx.set(this.rankRef(), clean({ entries }));
+      });
+    } catch (e) { throw new Error(this.friendly(e)); }
+  }
+}
+
+/* ---------- Lokaler Testmodus (ohne Firebase, nur dieses Gerät) ---------- */
+class LocalStore extends GameStore {
+  constructor() { super(); this.listeners = {}; }
+  async init() {
+    let id = localStorage.getItem('wizard.localid');
+    if (!id) { id = 'u' + Math.random().toString(36).slice(2, 12); localStorage.setItem('wizard.localid', id); }
+    return id;
+  }
+  key(code) { return 'bb.local.' + code; }
+  read(code) { const r = localStorage.getItem(this.key(code)); return r ? JSON.parse(r) : null; }
+  async exists(code) { return !!this.read(code); }
+  async peek(code) { return this.read(code); }
+  async save(code, state) { localStorage.setItem(this.key(code), JSON.stringify(state)); this.emit(code); }
+  emit(code) { (this.listeners[code] || []).forEach(cb => cb(this.read(code))); }
+  async act(code, fn) {
+    const s = this.read(code);
+    if (!s) throw new Error('Spiel nicht gefunden.');
+    if (fn(s) === false) return;
+    BbEngine.touch(s);
+    await this.save(code, s);
+  }
+  subscribe(code, cb) {
+    (this.listeners[code] = this.listeners[code] || []).push(cb);
+    setTimeout(() => cb(this.read(code)), 0);
+    return () => { this.listeners[code] = this.listeners[code].filter(x => x !== cb); };
+  }
+  async loadResults() { return JSON.parse(localStorage.getItem('bb.local._ranking') || '[]'); }
+  async recordResult(entry) {
+    const list = await this.loadResults();
+    if (BbRanking.add(list, entry)) localStorage.setItem('bb.local._ranking', JSON.stringify(list));
+  }
+}
+
+/* ---------- Oberfläche ---------- */
+class App {
+  constructor(store) {
+    this.store = store;
+    this.root = document.getElementById('app');
+    this.s = null; this.code = null; this.me = null;
+    this.name = localStorage.getItem('bb.name') || localStorage.getItem('wizard.name') || '';
+    this.sel = null;                  // angetippter Draht eines Mitspielers
+    this.menu = false; this.stuck = false; this.recordedId = null;
+    this.unsub = null; this.botTimer = null; this.stuckTimer = null;
+    this.lastSeq = -1; this.lastChange = Date.now();
+    this.root.addEventListener('click', e => this.onClick(e));
+    document.getElementById('rank').addEventListener('click', e => this.onClick(e));
+    this.watchdog();
+  }
+
+  /* ----- Start ----- */
+  async boot() {
+    try { this.me = await this.store.init(); }
+    catch (e) { this.root.innerHTML = `<div class="home"><h1>Fehler</h1><p class="sub">${esc(e.message)}</p></div>`; return; }
+    const saved = localStorage.getItem('bb.code');
+    if (saved && this.name) { await this.enter(saved, true); if (this.s) return; }
+    this.renderHome();
+  }
+  async enter(code, silent = false) {
+    try { await this.store.act(code, s => BbEngine.join(s, this.me, this.name)); }
+    catch (e) { if (silent) localStorage.removeItem('bb.code'); this.toast(e.message); return false; }
+    localStorage.setItem('bb.code', code);
+    this.remember(code);
+    this.code = code;
+    this.unsub = this.store.subscribe(code, s => this.onState(s));
+    return true;
+  }
+  leaveLocal() {
+    if (this.unsub) this.unsub();
+    clearTimeout(this.botTimer); clearTimeout(this.stuckTimer);
+    localStorage.removeItem('bb.code');
+    this.s = null; this.code = null; this.menu = false; this.sel = null;
+    this.renderHome();
+  }
+  myIdx() { return this.s ? this.s.players.findIndex(p => p.id === this.me) : -1; }
+
+  /* ----- Zustandsänderung aus dem Speicher ----- */
+  onState(s) {
+    if (!s) { this.toast('Spiel existiert nicht mehr.'); this.leaveLocal(); return; }
+    this.s = s; this.stuck = false;
+    if (s.phase !== 'playing' || s.players[s.turn].id !== this.me || (this.sel !== null && s.tiles && s.tiles[this.sel].c)) this.sel = null;
+    this.render();
+    this.schedule();
+    if (s.phase === 'won' || s.phase === 'lost') this.recordFinished();
+  }
+  async recordFinished() {
+    const s = this.s;
+    if (this.recordedId === s.runId) return;
+    this.recordedId = s.runId;
+    try { await this.store.recordResult(BbRanking.entryFrom(s)); }
+    catch (e) { this.recordedId = null; console.warn('Ergebnis nicht gespeichert', e); }
+  }
+  // Computerzüge treibt der Host an
+  schedule() {
+    clearTimeout(this.botTimer); clearTimeout(this.stuckTimer);
+    const s = this.s;
+    if (!(s.phase === 'playing' && s.players[s.turn].bot)) return;
+    const seq = s.seq;
+    if (s.hostId === this.me) this.botTimer = setTimeout(() => this.driverStep(seq), 1300);
+    else this.stuckTimer = setTimeout(() => { if (this.s && this.s.seq === seq) { this.stuck = true; this.render(); } }, 9000);
+  }
+  async driverStep(seq, attempt = 0) {
+    try {
+      const cur = this.s;
+      if (!cur || cur.seq !== seq || cur.phase !== 'playing') return;
+      const a = BbEngine.botDecide(JSON.parse(JSON.stringify(cur)));   // Berechnung vor der Transaktion
+      await this.store.act(this.code, s => { if (s.seq !== seq) return false; BbEngine.botApply(s, a); });
+    } catch (e) {
+      console.warn('Computerzug fehlgeschlagen', e);
+      if (attempt < 3 && this.s && this.s.seq === seq) this.botTimer = setTimeout(() => this.driverStep(seq, attempt + 1), 1200);
+    }
+  }
+  watchdog() {
+    setInterval(() => {
+      const s = this.s;
+      if (!s || s.hostId !== this.me) return;
+      if (this.lastSeq !== s.seq) { this.lastSeq = s.seq; this.lastChange = Date.now(); return; }
+      if (Date.now() - this.lastChange > 6000) { this.lastChange = Date.now(); this.schedule(); }
+    }, 3000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && this.s) this.schedule(); });
+  }
+  async act(fn) {
+    try { await this.store.act(this.code, fn); } catch (e) { this.toast(e.message || 'Fehler'); }
+  }
+
+  /* ----- Klicks (Event-Delegation über data-act) ----- */
+  onClick(e) {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    const fn = this['do_' + el.dataset.act];
+    if (fn) fn.call(this, el.dataset.val, el);
+  }
+  readName() {
+    const v = (document.getElementById('name').value || '').trim().slice(0, 14);
+    if (!v) { this.toast('Bitte zuerst einen Namen eingeben.'); return null; }
+    this.name = v; localStorage.setItem('bb.name', v); localStorage.setItem('wizard.name', v);
+    return v;
+  }
+  async do_new() {
+    const name = this.readName(); if (!name) return;
+    try { const code = await this.store.create(this.me, name); await this.enter(code); } catch (e) { this.toast(e.message); }
+  }
+  async do_join() {
+    const name = this.readName(); if (!name) return;
+    const code = (document.getElementById('code').value || '').trim().toUpperCase();
+    if (code.length !== 5) { this.toast('Der Code hat 5 Zeichen.'); return; }
+    await this.enter(code);
+  }
+  do_level(v)   { this.act(s => BbEngine.setSetting(s, this.me, 'level', v)); }
+  do_mission(v) { this.act(s => BbEngine.setSetting(s, this.me, 'mission', parseInt(v, 10))); }
+  do_total(v)   { this.act(s => BbEngine.setSetting(s, this.me, 'total', parseInt(v, 10))); }
+  do_start()    { this.act(s => BbEngine.start(s, this.me)); }
+  do_lobby()    { this.act(s => BbEngine.backToLobby(s, this.me)); }
+  do_again()    { const m = this.s.mission; this.act(s => BbEngine.restart(s, this.me, m)); }
+  do_nextm()    { const m = Math.min(MISSIONS.length, this.s.mission + 1); this.act(s => BbEngine.restart(s, this.me, m)); }
+  do_takeover() { this.stuck = false; this.act(s => { s.hostId = this.me; }); }
+  // Verdeckten Draht eines Mitspielers antippen
+  do_tile(v) {
+    const s = this.s, i = parseInt(v, 10), me = this.myIdx();
+    if (s.phase !== 'playing' || s.turn !== me) { this.toast('Du bist nicht am Zug.'); return; }
+    const owner = s.sOwner[s.tiles[i].g];
+    if (owner === me) { this.toast('Wähle einen Draht eines Mitspielers.'); return; }
+    if (s.tiles[i].c) return;
+    this.sel = this.sel === i ? null : i; this.render();
+  }
+  do_guess(v) {
+    const guess = v === 'Y' ? 'Y' : parseInt(v, 10), target = this.sel;
+    if (target === null) return;
+    this.sel = null;
+    this.act(s => BbEngine.dual(s, this.me, target, guess));
+  }
+  do_solo(v)   { this.sel = null; this.act(s => BbEngine.solo(s, this.me, v === 'Y' ? 'Y' : parseInt(v, 10))); }
+  do_reveal()  { this.sel = null; this.act(s => BbEngine.reveal(s, this.me)); }
+  do_cancel()  { this.sel = null; this.render(); }
+  do_menu()  { this.menu = true; this.render(); }
+  do_close() { this.menu = false; this.render(); }
+  async do_leave() {
+    if (this.s && this.s.phase === 'lobby') { try { await this.store.act(this.code, s => BbEngine.leave(s, this.me)); } catch (e) {} }
+    this.leaveLocal();
+  }
+  do_share() {
+    const url = location.origin + location.pathname + '?code=' + this.code;
+    const text = 'Bomb Busters spielen – Beitrittscode: ' + this.code;
+    if (navigator.share) navigator.share({ title: 'Bomb Busters', text, url }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(() => this.toast('Code kopiert'));
+  }
+  toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  /* ----- Gemerkte Spiele (nur auf diesem Gerät) ----- */
+  games()        { try { return JSON.parse(localStorage.getItem('bb.games') || '[]'); } catch (e) { return []; } }
+  remember(code) { const l = this.games().filter(g => g.code !== code); l.unshift({ code, ts: Date.now() }); localStorage.setItem('bb.games', JSON.stringify(l.slice(0, 8))); }
+  forget(code)   { localStorage.setItem('bb.games', JSON.stringify(this.games().filter(g => g.code !== code))); }
+  do_open(code)   { if (this.readName()) this.enter(code); }
+  do_forget(code) { this.forget(code); this.renderHome(); }
+
+  /* ----- Bestenliste ----- */
+  async do_ranking() {
+    this.rankTab = 'table'; this.rankList = null; this.showRank();
+    try { this.rankList = await this.store.loadResults(); } catch (e) { this.rankList = []; this.toast(e.message); }
+    this.showRank();
+  }
+  do_rtab(v)  { this.rankTab = v; this.showRank(); }
+  do_rclose() { document.getElementById('rank').innerHTML = ''; }
+  showRank() {
+    const list = this.rankList, me = (this.name || '').toLowerCase();
+    const fmt = t => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    let body;
+    if (!list) body = '<p class="hint">Lade …</p>';
+    else if (!list.length) body = '<p class="hint">Noch keine beendeten Missionen. Sobald eine Mission gewonnen oder verloren wurde, erscheint sie hier.</p>';
+    else if (this.rankTab === 'games') {
+      body = list.slice(0, 30).map(e => `<div style="padding:8px 0;border-bottom:1px solid #ffffff20">
+        <div class="hint">${fmt(e.date)} · Mission ${e.mission} · Computer: ${LEVELS[e.level] || '–'}</div>
+        <div>${e.win ? '✅ geschafft' : '💥 explodiert'} <span class="hint">· Fehler ${e.mistakes}/${e.limit}</span></div>
+        <div class="hint">${e.players.map(p => esc(p.name) + (p.bot ? ' 🤖' : '')).join(', ')}</div></div>`).join('');
+    } else {
+      const rows = BbRanking.table(list).map((r, i) => `<tr class="${r.name.toLowerCase() === me ? 'first' : ''}">
+        <td>${i + 1}. ${esc(r.name)}</td><td>${r.games}</td><td>${r.wins}</td><td>${r.best || '–'}</td></tr>`).join('');
+      body = `<table><tr><th>Name</th><th>Spiele</th><th>Geschafft</th><th>Beste Mission</th></tr>${rows}</table>
+        <p class="hint">Gewertet werden beendete Missionen, Zuordnung über den Namen. Der Computer ist nicht in der Rangliste.</p>`;
+    }
+    document.getElementById('rank').innerHTML = `<div class="overlay"><div class="panel"><h2>🏆 Bestenliste Bomb Busters</h2>
+      <div class="seg" style="margin-bottom:10px">
+        <button class="${this.rankTab === 'table' ? 'on' : ''}" data-act="rtab" data-val="table">Rangliste</button>
+        <button class="${this.rankTab === 'games' ? 'on' : ''}" data-act="rtab" data-val="games">Missionen</button></div>
+      ${body}<button class="btn primary" data-act="rclose">Schließen</button></div></div>`;
+  }
+
+  /* ----- Rendering ----- */
+  render() {
+    if (!this.s) return this.renderHome();
+    if (this.s.phase === 'lobby') return this.renderLobby();
+    return this.renderGame();
+  }
+  savedHtml() {
+    const list = this.games();
+    if (!list.length) return '';
+    setTimeout(() => list.forEach(g => this.store.peek(g.code).then(st => {
+      const el = document.getElementById('gi-' + g.code); if (!el) return;
+      el.textContent = !st ? 'nicht mehr vorhanden' : st.phase === 'lobby' ? 'Lobby' : st.phase === 'won' ? `Mission ${st.mission} geschafft`
+        : st.phase === 'lost' ? `Mission ${st.mission} explodiert` : `Mission ${st.mission} läuft · Fehler ${st.mistakes}/${st.limit}`;
+    })), 0);
+    return `<h3 style="margin:20px 0 6px">Meine Spiele</h3><ul class="plist">` + list.map(g => `<li>
+      <div style="flex:1"><b style="letter-spacing:2px">${esc(g.code)}</b><div class="hint" id="gi-${esc(g.code)}">…</div></div>
+      <button class="btn small primary" data-act="open" data-val="${esc(g.code)}">Fortsetzen</button>
+      <button class="btn small" data-act="forget" data-val="${esc(g.code)}">✕</button></li>`).join('') + '</ul>';
+  }
+  renderHome() {
+    const prefill = new URLSearchParams(location.search).get('code') || '';
+    this.root.innerHTML = `
+      <div class="home">
+        <a class="back" href="./">← Alle Spiele</a>
+        <h1>Bomb Busters</h1>
+        <p class="sub">Gemeinsam die Bombe entschärfen – 2 bis 5 Personen</p>
+        <label>Dein Name</label>
+        <input id="name" class="field" maxlength="14" placeholder="Name" value="${esc(this.name)}">
+        <button class="btn primary" data-act="new">Neues Spiel erstellen</button>
+        <div class="or">oder mit Code beitreten</div>
+        <input id="code" class="field" maxlength="5" placeholder="Beitrittscode" autocapitalize="characters"
+               autocomplete="off" value="${esc(prefill.toUpperCase())}" style="text-transform:uppercase;letter-spacing:4px;text-align:center">
+        <button class="btn" data-act="join">Beitreten</button>
+        ${this.savedHtml()}
+        <button class="btn" style="margin-top:14px" data-act="ranking">🏆 Bestenliste</button>
+        <p class="hint" style="margin-top:18px">Allein spielen: Spiel erstellen und starten – der Computer übernimmt die anderen Plätze.
+        Ihr spielt gemeinsam gegen die Bombe.</p>
+        ${USE_FIREBASE ? '' : '<p class="hint" style="color:#ffb74d">Testmodus: Firebase ist noch nicht eingetragen – das Spiel läuft nur auf diesem Gerät.</p>'}
+      </div>`;
+  }
+  renderLobby() {
+    const s = this.s, isHost = s.hostId === this.me, humans = s.players.length;
+    const seg = (act, opts, cur) => `<div class="seg ${isHost ? '' : 'off'}">` +
+      opts.map(([v, l]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-act="${act}" data-val="${v}">${l}</button>`).join('') + '</div>';
+    const total = Math.max(2, humans, s.settings.total), M = MISSIONS[s.settings.mission - 1];
+    this.root.innerHTML = `
+      <div class="lobby">
+        <div class="codebox">Beitrittscode<b class="code">${esc(s.code)}</b><button class="btn small" data-act="share">Code teilen</button></div>
+        <h3 style="margin:0">Spieler (${humans})</h3>
+        <ul class="plist">${s.players.map(p => `<li>${esc(p.name)}${p.id === s.hostId ? ' <span class="hint">· Host</span>' : ''}${p.id === this.me ? ' <span class="hint">· du</span>' : ''}</li>`).join('')}
+          ${humans < total ? `<li class="hint">+ ${total - humans}× Computer</li>` : ''}</ul>
+        <div class="setting">Spieler insgesamt (fehlende übernimmt der Computer)</div>
+        ${seg('total', [[2, '2'], [3, '3'], [4, '4'], [5, '5']], total)}
+        <div class="setting">Mission: ${esc(M.name)}</div>
+        ${seg('mission', MISSIONS.map(m => [m.n, m.n]), s.settings.mission)}
+        <p class="hint">${M.blue < 12 ? `Nur blaue Drähte 1–${M.blue}. ` : 'Alle blauen Drähte 1–12. '}${M.yellow ? `${M.yellow} gelbe Drähte. ` : ''}${M.red ? `${M.red} rote Drähte (nicht schneiden!).` : ''}</p>
+        <div class="setting">Computer-Mitspieler</div>
+        ${seg('level', Object.entries(LEVELS), s.settings.level)}
+        ${isHost ? '<button class="btn primary" style="margin-top:14px" data-act="start">Mission starten</button>'
+                 : '<p class="hint" style="text-align:center">Warte, bis der Host die Mission startet …</p>'}
+        <button class="btn" style="margin-top:8px" data-act="leave">Verlassen</button>
+      </div>`;
+  }
+
+  /* ----- Spielansicht ----- */
+  // Ein Draht: eigener (offen sichtbar), geschnittener (offen, abgedunkelt) oder verdeckter eines Mitspielers
+  wireHtml(i, me) {
+    const s = this.s, t = s.tiles[i], owner = s.sOwner[t.g], mine = owner === me;
+    const cls = Wire.isBlue(t.k) ? 'blue' : Wire.isYellow(t.k) ? 'yellow' : 'red';
+    if (t.c) return `<div class="w ${cls} cut">${Wire.label(t.k)}</div>`;
+    if (mine) return `<div class="w ${cls} ${t.i != null ? 'mine-i' : ''}">${Wire.label(t.k)}</div>`;
+    const info = t.i != null ? `<span>${t.i === 'Y' ? 'Y' : t.i}</span>` : '?';
+    return `<button class="w hid ${t.i != null ? 'info' : ''} ${this.sel === i ? 'sel' : ''}" data-act="tile" data-val="${i}">${info}</button>`;
+  }
+  playerRow(pi, me) {
+    const s = this.s, p = s.players[pi];
+    const stands = [...new Set(s.sOwner.map((o, g) => o === pi ? g : -1).filter(g => g >= 0))];
+    const left = BbRules.mine(s, pi).length;
+    const rows = stands.map(g => `<div class="stand">${s.tiles.map((t, i) => t.g === g ? this.wireHtml(i, me) : '').join('')}</div>`).join('');
+    return `<div class="prow ${s.phase === 'playing' && s.turn === pi ? 'turn' : ''} ${pi === me ? 'me' : ''}">
+      <div class="pname"><span>${esc(p.name)}${p.bot ? ' 🤖' : ''}${pi === me ? ' (du)' : ''}${pi === 0 ? ' · Captain' : ''}</span><span>${left ? left + ' Drähte' : 'fertig'}</span></div>${rows}</div>`;
+  }
+  markersText() {
+    const s = this.s, f = k => `${Wire.num(k)}|${Wire.num(k) + 1}`;
+    const parts = [];
+    if (s.yellow.length) parts.push('Gelb zwischen ' + s.yellow.map(f).join(', '));
+    if (s.red.length) parts.push('Rot zwischen ' + s.red.map(f).join(', '));
+    return parts.join(' · ');
+  }
+  actionHtml(me) {
+    const s = this.s;
+    if (s.phase !== 'playing' || s.turn !== me) return '';
+    let h = '';
+    if (this.sel !== null) {
+      const chips = BbRules.held(s, me).map(v => `<button class="chip ${v === 'Y' ? 'yellow' : ''}" data-act="guess" data-val="${v}">${v === 'Y' ? 'Gelb' : v}</button>`).join('');
+      h += `<div class="picker">Was ist das für ein Draht? <span class="hint">(nur Zahlen, die du selbst hältst)</span><div class="chips">${chips}</div>
+        <button class="btn small" style="margin-top:8px" data-act="cancel">Abbrechen</button></div>`;
+    }
+    const solo = BbRules.soloOptions(s, me);
+    if (solo.length || BbRules.canReveal(s, me)) {
+      h += '<div class="chips">' + solo.map(v => `<button class="chip solo" data-act="solo" data-val="${v}">Solo-Schnitt ${v === 'Y' ? 'Gelb' : v}</button>`).join('') +
+        (BbRules.canReveal(s, me) ? '<button class="chip solo" data-act="reveal">Rote Drähte aufdecken</button>' : '') + '</div>';
+    }
+    return h;
+  }
+  statusText() {
+    const s = this.s, me = this.myIdx();
+    if (s.phase === 'won' || s.phase === 'lost') return s.msg;
+    if (s.turn === me) return this.sel === null ? 'Du bist dran – tippe einen verdeckten Draht an' : 'Wähle die Zahl';
+    return `${s.players[s.turn].name} ist am Zug …`;
+  }
+  renderGame() {
+    const s = this.s, me = Math.max(0, this.myIdx()), n = s.players.length;
+    const order = []; for (let k = 1; k < n; k++) order.push((me + k) % n);   // Mitspieler in Zugreihenfolge, ich ganz unten
+    const M = MISSIONS[s.mission - 1];
+    const fuse = Array.from({ length: s.limit }, (_, i) => `<i class="${i < s.mistakes ? 'on' : ''}"></i>`).join('');
+    this.root.innerHTML = `
+      <div class="game">
+        <div class="top"><div class="round">Mission ${s.mission}: ${esc(M.name)}</div><button class="iconbtn" data-act="menu">☰</button></div>
+        <div class="fuse" title="Fehler">${fuse}</div>
+        <div class="markers">${esc(this.markersText())}</div>
+        ${this.stuck ? '<div class="banner"><span>Computer hängt? Der Host ist evtl. offline.</span><button class="btn small primary" data-act="takeover">Host übernehmen</button></div>' : ''}
+        <div class="stage">${order.map(i => this.playerRow(i, me)).join('')}${this.playerRow(me, me)}</div>
+        <div class="status">${esc(this.statusText())}</div>
+        ${this.actionHtml(me)}
+        <div class="log">${(s.log || []).slice(-3).map(esc).join('<br>')}</div>
+        ${this.overlayHtml()}
+      </div>`;
+  }
+  overlayHtml() {
+    const s = this.s, isHost = s.hostId === this.me;
+    if (s.phase === 'won' || s.phase === 'lost') {
+      const won = s.phase === 'won';
+      return `<div class="overlay"><div class="panel"><h2>${won ? '✅ Mission geschafft!' : '💥 Bombe explodiert'}</h2>
+        <p>${esc(s.msg)}</p><p class="hint">Fehlversuche: ${s.mistakes} von ${s.limit}</p>
+        <p class="hint">${(s.log || []).slice(-2).map(esc).join('<br>')}</p>
+        <button class="btn" data-act="ranking">🏆 Bestenliste</button>
+        ${isHost ? `${won && s.mission < MISSIONS.length ? '<button class="btn primary" data-act="nextm">Nächste Mission</button>' : ''}
+          <button class="btn ${won ? '' : 'primary'}" data-act="again">Mission wiederholen</button>
+          <button class="btn" data-act="lobby">Zurück zur Lobby</button>`
+          : '<p class="hint" style="text-align:center">Der Host kann eine neue Mission starten.</p>'}
+        <button class="btn" data-act="leave">Verlassen</button></div></div>`;
+    }
+    if (this.menu) {
+      return `<div class="overlay"><div class="panel"><h2>Menü</h2>
+        <p class="hint">Beitrittscode: <b style="color:var(--gold);letter-spacing:3px">${esc(s.code)}</b> · Computer: ${LEVELS[s.settings.level]}</p>
+        <p class="hint"><b>So geht's:</b> Du siehst nur deine eigenen Drähte. Tippe einen verdeckten Draht eines Mitspielers an und sage, welche Zahl er hat – aber nur eine Zahl, die du selbst hältst. Stimmt es, werden beide Drähte geschnitten. Falsch = Fehler und der Draht wird aufgedeckt. Ein roter Draht beendet das Spiel sofort. Habt ihr alle Drähte geschnitten, ist die Bombe entschärft. Die Drähte sind aufsteigend sortiert (gelb/rot liegen zwischen den Zahlen).</p>
+        <button class="btn" data-act="ranking">🏆 Bestenliste</button>
+        <button class="btn" data-act="share">Code teilen</button>
+        ${isHost ? '' : '<button class="btn" data-act="takeover">Host übernehmen (Computerzüge steuern)</button>'}
+        <button class="btn" data-act="leave">Zur Startseite (Spiel bleibt gespeichert)</button>
+        <button class="btn primary" data-act="close">Schließen</button></div></div>`;
+    }
+    return '';
+  }
+}
+
+/* ---------- Start ---------- */
+const store = USE_FIREBASE ? new FirebaseStore(FIREBASE_CONFIG) : new LocalStore();
+const fitHeight = () => document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
+fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', fitHeight);
+new App(store).boot();
+</script>
+</body>
+</html>
