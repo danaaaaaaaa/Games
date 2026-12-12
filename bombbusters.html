@@ -100,7 +100,7 @@ th:first-child,td:first-child{text-align:left}
 <script>
 "use strict";
 
-const LEVELS = { easy: 'Leicht', medium: 'Mittel', hard: 'Schwer' };
+const LEVELS = { easy: 'Dumm', medium: 'Mittel', hard: 'Schlau' };
 // Fehlversuche, bis die Bombe explodiert (mehr Spieler = mehr Spielraum)
 const MISTAKE_LIMIT = { 2: 5, 3: 6, 4: 7, 5: 8 };
 // Missionen (eigene Zusammenstellung): blue = höchste blaue Zahl, yellow/red = Anzahl gelber/roter Drähte
@@ -442,17 +442,80 @@ class MediumBbAi extends BbAi {
     return BbAi.pick(o.filter(x => x.p >= best * 0.7));
   }
 }
-/* Schwer: wählt stets die wahrscheinlichste Option (bei Gleichstand die mit den wenigsten Alternativen) */
+/* Schlau: Monte-Carlo-Schlussfolgerung.
+   Der Computer würfelt viele "mögliche Welten" aus: Verteilungen der verdeckten Drähte, die zu allem passen, was er wissen
+   darf (eigene Drähte, geschnittene Drähte, Infomarker, Sortierung jeder Halterung, noch vorhandene Drähte).
+   Für jede Option (Draht + Zahl) zählt er, in wie vielen Welten sie stimmt, und wählt die sicherste. Rote Drähte werden
+   dabei stark gemieden. Er nutzt nur Wissen, das auch ein Mensch am Tisch hätte. */
 class HardBbAi extends BbAi {
+  // Lücken: Folgen unbekannter Drähte einer Halterung zwischen zwei bekannten (geschnitten oder Infomarker mit Zahl)
+  gaps(s, me) {
+    const stands = {}, gaps = [];
+    s.tiles.forEach((t, i) => { if (BbRules.owner(s, i) !== me) (stands[t.g] = stands[t.g] || []).push(i); });
+    for (const g in stands) {
+      let lo = -1, cur = null;
+      stands[g].forEach(i => {
+        const t = s.tiles[i], known = t.c ? t.k : (t.i != null && t.i !== 'Y' ? t.i * 10 : null);
+        if (known != null) { if (cur) { cur.hi = known; gaps.push(cur); cur = null; } lo = known; }
+        else { if (!cur) cur = { lo, hi: 1e9, slots: [] }; cur.slots.push(i); }
+      });
+      if (cur) gaps.push(cur);
+    }
+    return gaps;
+  }
+  // Eine mögliche Welt: pro Lücke werden passende Drähte aus dem Restvorrat gezogen und sortiert eingesetzt
+  sampleWorld(s, gaps, pool) {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const cnt = Object.assign({}, pool), world = [];
+      const order = gaps.slice().sort((a, b) => (a.hi - a.lo) / a.slots.length - (b.hi - b.lo) / b.slots.length + (Math.random() - 0.5) * 6);
+      let ok = true;
+      for (const gp of order) {
+        const tokens = [];
+        for (const k in cnt) { const kk = +k; if (cnt[k] > 0 && kk >= gp.lo && kk <= gp.hi) for (let c = 0; c < cnt[k]; c++) tokens.push(kk); }
+        const m = gp.slots.length;
+        if (tokens.length < m) { ok = false; break; }
+        for (let x = 0; x < m; x++) { const j = x + Math.floor(Math.random() * (tokens.length - x)); const tmp = tokens[x]; tokens[x] = tokens[j]; tokens[j] = tmp; }
+        tokens.slice(0, m).sort((a, b) => a - b).forEach((k, x) => { cnt[k]--; world.push([gp.slots[x], k]); });
+      }
+      if (ok && world.every(([i, k]) => s.tiles[i].i !== 'Y' || Wire.isYellow(k))) return world;
+    }
+    return null;
+  }
   choose(s, me) {
     const f = this.free(s, me); if (f) return f;
-    const o = this.options(s, me);
-    if (!o.length) return { type: 'reveal' };
-    const best = Math.max(...o.map(x => x.p));
-    const top = o.filter(x => x.p >= best - 1e-9), minN = Math.min(...top.map(x => x.n));
-    return BbAi.pick(top.filter(x => x.n === minN));
+    const targets = BbRules.targets(s, me), held = BbRules.held(s, me);
+    if (!targets.length || !held.length) return { type: 'reveal' };
+    const pool = this.pool(s, me), gaps = this.gaps(s, me), dist = {}, tot = {};
+    targets.forEach(i => {                                     // durch Infomarker bekannte Drähte sind sicher, die übrigen werden gesampelt
+      const t = s.tiles[i];
+      if (t.i != null && t.i !== 'Y') { dist[i] = { [t.i * 10]: 1 }; tot[i] = 1; } else { dist[i] = {}; tot[i] = 0; }
+    });
+    let W = 0, fails = 0;
+    const t0 = performance.now();
+    while (W < HardBbAi.samples && (W < 40 || performance.now() - t0 < HardBbAi.budget)) {
+      const w = this.sampleWorld(s, gaps, pool);
+      if (!w) { if (++fails > 150) break; continue; }
+      W++;
+      w.forEach(([i, k]) => { if (dist[i]) { dist[i][k] = (dist[i][k] || 0) + 1; tot[i]++; } });
+    }
+    if (W < 15) return new MediumBbAi().choose(s, me);          // Sicherheitsnetz, falls keine Welten gefunden wurden
+    let best = null;
+    targets.forEach(i => {
+      const keys = Object.keys(dist[i]);
+      if (!tot[i]) return;
+      const red = keys.filter(k => Wire.isRed(+k)).reduce((a, k) => a + dist[i][k], 0) / tot[i];
+      held.forEach(guess => {
+        const hit = keys.filter(k => Wire.matches(guess, +k)).reduce((a, k) => a + dist[i][k], 0) / tot[i];
+        const score = hit - 3 * red;                          // Rot ist das Spielende: stark meiden
+        const o = { type: 'dual', target: i, guess, score, n: keys.length };
+        if (!best || score > best.score + 1e-9 || (Math.abs(score - best.score) <= 1e-9 && o.n < best.n)) best = o;
+      });
+    });
+    return best ? { type: 'dual', target: best.target, guess: best.guess } : { type: 'reveal' };
   }
 }
+HardBbAi.samples = 400;                                         // Anzahl simulierter Welten je Entscheidung
+HardBbAi.budget = 150;                                          // Rechenzeit je Entscheidung in Millisekunden
 </script>
 
 <!-- =====================================================================
