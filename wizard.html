@@ -522,16 +522,29 @@ class Engine {
     };
   }
   // Führt den Zug des aktuell aktiven Computerspielers aus
-  static botMove(s) {
+  // Schritt 1: Zug des Computers berechnen (kann bei "Schwer" einige 100 ms dauern). Verändert den State NICHT,
+  // darf deshalb außerhalb der Datenbank-Transaktion laufen. Fällt die KI aus, springt die mittlere KI ein.
+  static botDecide(s) {
     if (s.paused) throw new Error('Das Spiel ist pausiert.');
     const p = s.players[s.turn];
     if (!p || !p.bot) throw new Error('Kein Computerspieler am Zug.');
-    const ai = AiPlayer.create(p.level || s.settings.level);
-    if (s.phase === 'trumpChoice')  Engine.setTrump(s, p.id, ai.chooseTrump(s.hands[p.id]));
-    else if (s.phase === 'bidding') Engine.bid(s, p.id, ai.bid(Engine.context(s, p.id)));
-    else if (s.phase === 'playing') Engine.play(s, p.id, ai.play(Engine.context(s, p.id)));
-    else throw new Error('Computer hat nichts zu tun.');
+    const level = p.level || s.settings.level;
+    const run = ai => {
+      if (s.phase === 'trumpChoice')  return { pid: p.id, kind: 'trump', value: ai.chooseTrump(s.hands[p.id]) };
+      if (s.phase === 'bidding')      return { pid: p.id, kind: 'bid',   value: ai.bid(Engine.context(s, p.id)) };
+      if (s.phase === 'playing')      return { pid: p.id, kind: 'play',  value: ai.play(Engine.context(s, p.id)) };
+      throw new Error('Computer hat nichts zu tun.');
+    };
+    try { return run(AiPlayer.create(level)); }
+    catch (e) { if (level !== 'hard') throw e; console.warn('Schwere KI ausgefallen, nutze Mittel', e); return run(new MediumAi()); }
   }
+  // Schritt 2: berechneten Zug anwenden (schnell, läuft in der Transaktion)
+  static botApply(s, d) {
+    if (d.kind === 'trump') Engine.setTrump(s, d.pid, d.value);
+    else if (d.kind === 'bid') Engine.bid(s, d.pid, d.value);
+    else Engine.play(s, d.pid, d.value);
+  }
+  static botMove(s) { Engine.botApply(s, Engine.botDecide(s)); }
 }
 
 /* ---------- Computergegner ---------- */
@@ -732,7 +745,7 @@ class HardAi extends MediumAi {
     if (cands.length === 1) return cands[0];
     const sums = cands.map(() => 0), t0 = performance.now();
     let samples = 0;
-    while (samples < 400 && (samples < 10 || performance.now() - t0 < HardAi.budget.bid)) {
+    while (samples < 400 && (samples < 3 || performance.now() - t0 < HardAi.budget.bid)) {
       const base = Sim.sample(ctx, un), bids = {};
       ctx.order.forEach(id => {                              // Gegner ohne Ansage: Schätzung ihrer Hand
         bids[id] = ctx.bids[id] != null ? ctx.bids[id]
@@ -753,7 +766,7 @@ class HardAi extends MediumAi {
     if (legal.length === 1) return legal[0];
     const n = ctx.n, un = this.unseen(ctx), sums = legal.map(() => 0), t0 = performance.now();
     let samples = 0;
-    while (samples < 300 && (samples < 12 || performance.now() - t0 < HardAi.budget.play)) {
+    while (samples < 300 && (samples < 3 || performance.now() - t0 < HardAi.budget.play)) {
       const base = Sim.sample(ctx, un);
       legal.forEach((card, k) => {
         const hands = Sim.copy(base);
@@ -769,7 +782,7 @@ class HardAi extends MediumAi {
     return legal[bi];
   }
 }
-HardAi.budget = { play: 160, bid: 220 };                      // Rechenzeit je Entscheidung in Millisekunden
+HardAi.budget = { play: 120, bid: 160 };                      // Rechenzeit je Entscheidung in Millisekunden
 </script>
 
 <!-- =====================================================================
@@ -933,6 +946,7 @@ class App {
     this.menu = null;                 // null | 'menu' | 'board'
     this.stuck = false;               // zeigt "Host übernehmen"-Hinweis
     this.unsub = null; this.botTimer = null; this.stuckTimer = null;
+    this.lastSeq = -1; this.lastChange = Date.now(); this.watchdog();
     this.root.addEventListener('click', e => this.onClick(e));
     document.getElementById('rank').addEventListener('click', e => this.onClick(e));   // Bestenliste liegt außerhalb von #app
     this.recordedId = null;           // zuletzt gemeldetes Spiel (Bestenliste)
@@ -993,7 +1007,7 @@ class App {
     if (!(s.phase === 'trickEnd' || (active && s.players[s.turn].bot))) return;
     const seq = s.seq;
     if (s.hostId === this.me) {
-      const delay = s.phase === 'trickEnd' ? 2300 : s.phase === 'playing' ? 1000 : 700;
+      const delay = s.phase === 'trickEnd' ? 1500 : s.phase === 'playing' ? 650 : 450;
       this.botTimer = setTimeout(() => this.driverStep(seq), delay);
     } else {
       this.stuckTimer = setTimeout(() => {                  // Host evtl. offline
@@ -1001,13 +1015,32 @@ class App {
       }, 9000);
     }
   }
-  async driverStep(seq) {
+  async driverStep(seq, attempt = 0) {
     try {
+      const cur = this.s;
+      if (!cur || cur.seq !== seq || cur.paused) return;    // inzwischen weitergespielt oder pausiert
+      let decision = null;
+      // Rechnen VOR der Transaktion: sonst blockiert die KI die Datenbank und wiederholte Versuche rechnen doppelt
+      if (cur.phase !== 'trickEnd') decision = Engine.botDecide(JSON.parse(JSON.stringify(cur)));
       await this.store.act(this.code, s => {
-        if (s.seq !== seq || s.paused) return false;        // inzwischen weitergespielt oder pausiert
-        if (s.phase === 'trickEnd') Engine.nextTrick(s); else Engine.botMove(s);
+        if (s.seq !== seq || s.paused) return false;        // Zustand hat sich geändert: nichts tun
+        if (s.phase === 'trickEnd') Engine.nextTrick(s); else Engine.botApply(s, decision);
       });
-    } catch (e) { console.warn(e); }
+    } catch (e) {
+      console.warn('Computerzug fehlgeschlagen', e);
+      // Nicht stillschweigend hängen bleiben: nach kurzer Pause erneut versuchen
+      if (attempt < 3 && this.s && this.s.seq === seq) this.botTimer = setTimeout(() => this.driverStep(seq, attempt + 1), 1200);
+    }
+  }
+  // Wächter: bleibt das Spiel als Host hängen (z. B. nach Verbindungsabbruch oder Hintergrund-Tab), wird neu angestoßen
+  watchdog() {
+    setInterval(() => {
+      const s = this.s;
+      if (!s || s.hostId !== this.me || s.paused) return;
+      if (this.lastSeq !== s.seq) { this.lastSeq = s.seq; this.lastChange = Date.now(); return; }
+      if (Date.now() - this.lastChange > 6000) { this.lastChange = Date.now(); this.schedule(); }
+    }, 3000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && this.s) this.schedule(); });
   }
   async act(fn) {
     try { await this.store.act(this.code, fn); } catch (e) { this.toast(e.message || 'Fehler'); }
