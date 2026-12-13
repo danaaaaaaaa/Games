@@ -40,6 +40,12 @@ h1{margin:6px 0 0;font-size:34px;text-align:center}
 .seg button{flex:1 1 0;min-width:44px;padding:11px 0;border-radius:10px;border:1px solid #ffffff40;background:#ffffff10;font-weight:600;font-size:15px}
 .seg button.on{background:var(--gold);color:#222;border-color:var(--gold)}
 .seg.off{opacity:.55;pointer-events:none}
+.lvl{display:flex;gap:6px;align-items:stretch}
+.lvl.off{opacity:.55;pointer-events:none}
+.lvl button{padding:0 10px;min-width:44px;border-radius:10px;border:1px solid #ffffff40;background:#ffffff10;font-weight:700;font-size:15px}
+.lvlbox{flex:1;background:#00000030;border-radius:10px;text-align:center;padding:8px 4px;display:flex;flex-direction:column}
+.lvlbox b{font-size:18px;color:var(--gold)}
+.lvlbox span{font-size:13px;opacity:.8}
 
 /* ---------- Spielansicht ---------- */
 .game{max-width:440px;width:100%;margin:0 auto;display:flex;flex-direction:column;flex:1;min-height:0}
@@ -103,16 +109,37 @@ th:first-child,td:first-child{text-align:left}
 const LEVELS = { easy: 'Dumm', medium: 'Mittel', hard: 'Schlau' };
 // Fehlversuche, bis die Bombe explodiert (mehr Spieler = mehr Spielraum)
 const MISTAKE_LIMIT = { 2: 5, 3: 6, 4: 7, 5: 8 };
-// Missionen (eigene Zusammenstellung): blue = höchste blaue Zahl, yellow/red = Anzahl gelber/roter Drähte
-const MISSIONS = [
-  { n: 1, name: 'Training 1', blue: 6,  yellow: 0, red: 0 },
-  { n: 2, name: 'Training 2', blue: 9,  yellow: 0, red: 0 },
-  { n: 3, name: 'Training 3', blue: 12, yellow: 0, red: 0 },
-  { n: 4, name: 'Gelbe Drähte', blue: 12, yellow: 2, red: 0 },
-  { n: 5, name: 'Rote Gefahr',  blue: 12, yellow: 0, red: 2 },
-  { n: 6, name: 'Gemischt',     blue: 12, yellow: 2, red: 2 },
-  { n: 7, name: 'Experte',      blue: 12, yellow: 4, red: 3 }
-];
+/* ---------- Kampagne: 80 Level (eigene Zusammenstellung), die schrittweise schwerer werden ----------
+   Ein Level wird erst nach dem Schaffen des vorherigen freigeschaltet. Je 10 Level bilden eine Stufe;
+   mit jeder Stufe gibt es mehr rote/gelbe Drähte, weniger erlaubte Fehler und später keine Infomarker mehr. */
+class Campaign {
+  static get COUNT() { return 80; }
+  static get TIERS() { return ['Training', 'Rekrut', 'Agent', 'Spezialist', 'Veteran', 'Experte', 'Meister', 'Legende']; }
+  // Eigenschaften eines Levels: max = höchste blaue Zahl, yellow/red = Anzahl, delta = Änderung des Fehlerlimits, infos = Infomarker je Spieler
+  static get(n) {
+    const t = Math.floor((n - 1) / 10), st = (n - 1) % 10;
+    let max = 12, yellow = 0, red = 0, delta = 0, infos = 1;
+    if (t === 0) {                                              // Training: Schritt für Schritt neue Drähte kennenlernen
+      max = [6, 8, 10, 12, 12, 12, 12, 12, 12, 12][st];
+      yellow = [0, 0, 0, 0, 2, 0, 2, 0, 4, 2][st];
+      red = [0, 0, 0, 0, 0, 1, 1, 2, 0, 2][st];
+      infos = 2;
+    } else {
+      yellow = [0, 2, 0, 2, 4, 2, 0, 4, 2, 4][st];
+      red = Math.min(4, [0, 0, 1, 1, 1, 2, 2, 2, 3, 3][st] + Math.floor(t / 3));
+      if (st === 0) { max = 9; red = Math.max(0, red - 1); }    // erster Level jeder Stufe: kurze Verschnaufpause
+      delta = -Math.floor(t / 3) - (st >= 8 && t < 6 ? 1 : 0);
+      if ((t >= 4 && st >= 7) || (t >= 6 && st >= 5)) infos = 0;  // ohne Starthilfe
+    }
+    const name = Campaign.TIERS[t] + ' ' + (st + 1);
+    const bits = [max < 12 ? `blaue Drähte 1–${max}` : 'blaue Drähte 1–12'];
+    if (yellow) bits.push(`${yellow} gelbe`);
+    if (red) bits.push(`${red} rote`);
+    bits.push(infos === 0 ? 'keine Infomarker' : infos === 2 ? '2 Infomarker je Spieler' : '1 Infomarker je Spieler');
+    if (delta) bits.push(`${-delta} Fehler weniger`);
+    return { n, name, max, yellow, red, delta, infos, desc: bits.join(' · ') };
+  }
+}
 
 /* ---------- Draht-Schlüssel ----------
    Jeder Draht hat eine ganze Zahl k: blau n -> n*10, gelb n -> n*10+1 (liegt zwischen n und n+1), rot n -> n*10+5.
@@ -155,7 +182,7 @@ class BbRules {
   }
 }
 
-/* ---------- Bestenliste (gemeinsame Missionen) ---------- */
+/* ---------- Bestenliste (gemeinsame Level) ---------- */
 class BbRanking {
   static get MAX() { return 500; }
   static entryFrom(s) {
@@ -168,7 +195,7 @@ class BbRanking {
     if (list.length > BbRanking.MAX) list.length = BbRanking.MAX;
     return true;
   }
-  // Rangliste je Mensch (Name): gespielte und geschaffte Missionen, höchste geschaffte Mission
+  // Rangliste je Mensch (Name): gespielte und geschaffte Level, höchstes geschafftes Level
   static table(list) {
     const rows = {};
     list.forEach(e => e.players.filter(p => !p.bot).forEach(p => {
@@ -185,9 +212,9 @@ class BbRanking {
    nach Halterung gruppiert und je Halterung aufsteigend sortiert. sOwner[g] = Spieler-Index der Halterung g.
    Phasen: lobby -> playing -> won | lost */
 class BbEngine {
-  static create(code, hostId, hostName) {
+  static create(code, hostId, hostName, unlocked = 1) {
     return { code, seq: 0, phase: 'lobby', hostId, createdAt: Date.now(), updatedAt: Date.now(),
-      settings: { level: 'medium', mission: 1, total: 3 }, players: [{ id: hostId, name: hostName, bot: false }], msg: '', log: [] };
+      settings: { level: 'medium', mission: 1, total: 3 }, unlocked: Math.max(1, unlocked | 0), players: [{ id: hostId, name: hostName, bot: false }], msg: '', log: [] };
   }
   static touch(s)     { s.seq = (s.seq || 0) + 1; s.updatedAt = Date.now(); }
   static name(s, i)   { return s.players[i] ? s.players[i].name : '?'; }
@@ -210,7 +237,7 @@ class BbEngine {
     if (s.phase !== 'lobby') throw new Error('Einstellungen nur in der Lobby.');
     if (pid !== s.hostId) throw new Error('Nur der Host kann das ändern.');
     if (key === 'level' && LEVELS[val]) s.settings.level = val;
-    else if (key === 'mission' && val >= 1 && val <= MISSIONS.length) s.settings.mission = val;
+    else if (key === 'mission' && val >= 1 && val <= Math.min(Campaign.COUNT, s.unlocked || 1)) s.settings.mission = val;
     else if (key === 'total' && val >= 2 && val <= 5) s.settings.total = val;
     else throw new Error('Ungültige Einstellung.');
   }
@@ -232,8 +259,8 @@ class BbEngine {
   // Neue Runde mit denselben Spielern (nur Host); Captain wechselt reihum
   static restart(s, pid, mission) {
     if (pid !== s.hostId) throw new Error('Nur der Host kann das.');
-    if (s.phase !== 'won' && s.phase !== 'lost') throw new Error('Die Mission läuft noch.');
-    if (!(mission >= 1 && mission <= MISSIONS.length)) throw new Error('Ungültige Mission.');
+    if (s.phase !== 'won' && s.phase !== 'lost') throw new Error('Das Level läuft noch.');
+    if (!(mission >= 1 && mission <= Math.min(Campaign.COUNT, s.unlocked || 1))) throw new Error('Dieses Level ist noch nicht freigeschaltet.');
     s.players.push(s.players.shift());
     s.mission = mission;
     BbEngine.startMission(s);
@@ -243,15 +270,16 @@ class BbEngine {
     s.players = s.players.filter(p => !p.bot);
     for (const k of ['tiles', 'sOwner', 'turn', 'mistakes', 'limit', 'mission', 'yellow', 'red', 'runId']) delete s[k];
     s.phase = 'lobby'; s.msg = ''; s.log = [];
+    s.settings.mission = Math.min(s.settings.mission, s.unlocked || 1);
   }
 
   /* ----- Mission aufbauen ----- */
   static startMission(s) {
-    const M = MISSIONS[s.mission - 1], n = s.players.length;
+    const M = Campaign.get(s.mission), n = s.players.length;
     const keys = [];
-    for (let v = 1; v <= M.blue; v++) for (let c = 0; c < 4; c++) keys.push(v * 10);
+    for (let v = 1; v <= M.max; v++) for (let c = 0; c < 4; c++) keys.push(v * 10);
     const pickDistinct = (count, add) => {                     // zufällige, verschiedene Zahlen 1..11 für rote/gelbe Drähte
-      const nums = []; for (let v = 1; v <= Math.min(11, M.blue - 1 || 1); v++) nums.push(v);
+      const nums = []; for (let v = 1; v <= Math.min(11, M.max - 1); v++) nums.push(v);
       nums.sort(() => Math.random() - 0.5);
       return nums.slice(0, count).map(v => v * 10 + add).sort((a, b) => a - b);
     };
@@ -265,21 +293,23 @@ class BbEngine {
     s.tiles = [];
     stands.forEach((list, g) => list.sort((a, b) => a - b).forEach(k => s.tiles.push({ k, g, c: false, i: null })));
     // Je Spieler setzt einen Infomarker auf einen blauen Draht (bevorzugt eine Zahl, die er nur einmal hält)
-    BbEngine.placeInfos(s);
-    s.limit = MISTAKE_LIMIT[n]; s.mistakes = 0; s.turn = 0;
-    s.phase = 'playing'; s.msg = ''; s.log = ['Mission ' + s.mission + ' beginnt – ' + s.players[0].name + ' fängt an.'];
+    BbEngine.placeInfos(s, M.infos);
+    s.limit = Math.max(2, MISTAKE_LIMIT[n] + M.delta); s.mistakes = 0; s.turn = 0;
+    s.phase = 'playing'; s.msg = ''; s.log = ['Level ' + s.mission + ' beginnt – ' + s.players[0].name + ' fängt an.'];
     s.runId = `${s.code}-${Date.now()}`;
   }
   // Infomarker setzen (ein Marker je Spieler)
-  static placeInfos(s) {
+  static placeInfos(s, count = 1) {
     s.tiles.forEach(t => { t.i = null; });
     s.players.forEach((p, pi) => {
-      const mine = s.tiles.map((t, i) => i).filter(i => BbRules.owner(s, i) === pi && Wire.isBlue(s.tiles[i].k));
-      if (!mine.length) return;
-      const cnt = {}; mine.forEach(i => { cnt[s.tiles[i].k] = (cnt[s.tiles[i].k] || 0) + 1; });
-      const single = mine.filter(i => cnt[s.tiles[i].k] === 1), pool = single.length ? single : mine;
-      const i = pool[Math.floor(Math.random() * pool.length)];
-      s.tiles[i].i = Wire.num(s.tiles[i].k);
+      for (let c = 0; c < count; c++) {
+        const mine = s.tiles.map((t, i) => i).filter(i => BbRules.owner(s, i) === pi && Wire.isBlue(s.tiles[i].k) && s.tiles[i].i == null);
+        if (!mine.length) return;
+        const cnt = {}; mine.forEach(i => { cnt[s.tiles[i].k] = (cnt[s.tiles[i].k] || 0) + 1; });
+        const single = mine.filter(i => cnt[s.tiles[i].k] === 1), pool = single.length ? single : mine;
+        const i = pool[Math.floor(Math.random() * pool.length)];
+        s.tiles[i].i = Wire.num(s.tiles[i].k);
+      }
     });
   }
 
@@ -341,7 +371,11 @@ class BbEngine {
   }
   // Gewonnen? Sonst nächster Spieler mit Drähten
   static afterAction(s) {
-    if (!BbRules.uncut(s).length) { s.phase = 'won'; s.msg = 'Mission geschafft – die Bombe ist entschärft!'; return; }
+    if (!BbRules.uncut(s).length) {
+      s.phase = 'won'; s.msg = 'Level geschafft – die Bombe ist entschärft!';
+      s.unlocked = Math.max(s.unlocked || 1, Math.min(Campaign.COUNT, s.mission + 1));   // nächstes Level freischalten
+      return;
+    }
     for (let k = 1; k <= s.players.length; k++) {
       const nx = (s.turn + k) % s.players.length;
       if (BbRules.mine(s, nx).length) { s.turn = nx; return; }
@@ -548,10 +582,10 @@ class GameStore {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     return Array.from({ length: 5 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
   }
-  async create(hostId, name) {
+  async create(hostId, name, unlocked = 1) {
     for (let i = 0; i < 10; i++) {
       const code = GameStore.newCode();
-      if (!(await this.exists(code))) { await this.save(code, BbEngine.create(code, hostId, name)); return code; }
+      if (!(await this.exists(code))) { await this.save(code, BbEngine.create(code, hostId, name, unlocked)); return code; }
     }
     throw new Error('Konnte keinen freien Code erzeugen.');
   }
@@ -698,6 +732,7 @@ class App {
   onState(s) {
     if (!s) { this.toast('Spiel existiert nicht mehr.'); this.leaveLocal(); return; }
     this.s = s; this.stuck = false;
+    try { if ((s.unlocked || 1) > this.localUnlocked()) localStorage.setItem('bb.unlocked', String(s.unlocked)); } catch (e) {}
     if (s.phase !== 'playing' || s.players[s.turn].id !== this.me || (this.sel !== null && s.tiles && s.tiles[this.sel].c)) this.sel = null;
     this.render();
     this.schedule();
@@ -758,7 +793,7 @@ class App {
   }
   async do_new() {
     const name = this.readName(); if (!name) return;
-    try { const code = await this.store.create(this.me, name); await this.enter(code); } catch (e) { this.toast(e.message); }
+    try { const code = await this.store.create(this.me, name, this.localUnlocked()); await this.enter(code); } catch (e) { this.toast(e.message); }
   }
   async do_join() {
     const name = this.readName(); if (!name) return;
@@ -768,11 +803,19 @@ class App {
   }
   do_level(v)   { this.act(s => BbEngine.setSetting(s, this.me, 'level', v)); }
   do_mission(v) { this.act(s => BbEngine.setSetting(s, this.me, 'mission', parseInt(v, 10))); }
+  // Level-Auswahl: v = Schrittweite (-10, -1, 1, 10) oder 'max' (höchstes freigeschaltetes Level)
+  do_lvl(v) {
+    const s = this.s, un = Math.min(Campaign.COUNT, s.unlocked || 1);
+    const target = v === 'max' ? un : Math.min(un, Math.max(1, s.settings.mission + parseInt(v, 10)));
+    this.act(st => BbEngine.setSetting(st, this.me, 'mission', target));
+  }
+  // Freigeschaltetes Level dieses Geräts: neue Spiele starten damit (Fortschritt geht nicht verloren)
+  localUnlocked() { return parseInt(localStorage.getItem('bb.unlocked') || '1', 10) || 1; }
   do_total(v)   { this.act(s => BbEngine.setSetting(s, this.me, 'total', parseInt(v, 10))); }
   do_start()    { this.act(s => BbEngine.start(s, this.me)); }
   do_lobby()    { this.act(s => BbEngine.backToLobby(s, this.me)); }
   do_again()    { const m = this.s.mission; this.act(s => BbEngine.restart(s, this.me, m)); }
-  do_nextm()    { const m = Math.min(MISSIONS.length, this.s.mission + 1); this.act(s => BbEngine.restart(s, this.me, m)); }
+  do_nextm()    { const m = Math.min(Campaign.COUNT, this.s.mission + 1); this.act(s => BbEngine.restart(s, this.me, m)); }
   do_takeover() { this.stuck = false; this.act(s => { s.hostId = this.me; }); }
   // Verdeckten Draht eines Mitspielers antippen
   do_tile(v) {
@@ -830,22 +873,22 @@ class App {
     const fmt = t => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
     let body;
     if (!list) body = '<p class="hint">Lade …</p>';
-    else if (!list.length) body = '<p class="hint">Noch keine beendeten Missionen. Sobald eine Mission gewonnen oder verloren wurde, erscheint sie hier.</p>';
+    else if (!list.length) body = '<p class="hint">Noch keine beendeten Level. Sobald ein Level gewonnen oder verloren wurde, erscheint sie hier.</p>';
     else if (this.rankTab === 'games') {
       body = list.slice(0, 30).map(e => `<div style="padding:8px 0;border-bottom:1px solid #ffffff20">
-        <div class="hint">${fmt(e.date)} · Mission ${e.mission} · Computer: ${LEVELS[e.level] || '–'}</div>
+        <div class="hint">${fmt(e.date)} · Level ${e.mission} · Computer: ${LEVELS[e.level] || '–'}</div>
         <div>${e.win ? '✅ geschafft' : '💥 explodiert'} <span class="hint">· Fehler ${e.mistakes}/${e.limit}</span></div>
         <div class="hint">${e.players.map(p => esc(p.name) + (p.bot ? ' 🤖' : '')).join(', ')}</div></div>`).join('');
     } else {
       const rows = BbRanking.table(list).map((r, i) => `<tr class="${r.name.toLowerCase() === me ? 'first' : ''}">
         <td>${i + 1}. ${esc(r.name)}</td><td>${r.games}</td><td>${r.wins}</td><td>${r.best || '–'}</td></tr>`).join('');
-      body = `<table><tr><th>Name</th><th>Spiele</th><th>Geschafft</th><th>Beste Mission</th></tr>${rows}</table>
-        <p class="hint">Gewertet werden beendete Missionen, Zuordnung über den Namen. Der Computer ist nicht in der Rangliste.</p>`;
+      body = `<table><tr><th>Name</th><th>Spiele</th><th>Geschafft</th><th>Bestes Level</th></tr>${rows}</table>
+        <p class="hint">Gewertet werden beendete Level, Zuordnung über den Namen. Der Computer ist nicht in der Rangliste.</p>`;
     }
     document.getElementById('rank').innerHTML = `<div class="overlay"><div class="panel"><h2>🏆 Bestenliste Bomb Busters</h2>
       <div class="seg" style="margin-bottom:10px">
         <button class="${this.rankTab === 'table' ? 'on' : ''}" data-act="rtab" data-val="table">Rangliste</button>
-        <button class="${this.rankTab === 'games' ? 'on' : ''}" data-act="rtab" data-val="games">Missionen</button></div>
+        <button class="${this.rankTab === 'games' ? 'on' : ''}" data-act="rtab" data-val="games">Level</button></div>
       ${body}<button class="btn primary" data-act="rclose">Schließen</button></div></div>`;
   }
 
@@ -860,8 +903,8 @@ class App {
     if (!list.length) return '';
     setTimeout(() => list.forEach(g => this.store.peek(g.code).then(st => {
       const el = document.getElementById('gi-' + g.code); if (!el) return;
-      el.textContent = !st ? 'nicht mehr vorhanden' : st.phase === 'lobby' ? 'Lobby' : st.phase === 'won' ? `Mission ${st.mission} geschafft`
-        : st.phase === 'lost' ? `Mission ${st.mission} explodiert` : `Mission ${st.mission} läuft · Fehler ${st.mistakes}/${st.limit}`;
+      el.textContent = !st ? 'nicht mehr vorhanden' : st.phase === 'lobby' ? 'Lobby' : st.phase === 'won' ? `Level ${st.mission} geschafft`
+        : st.phase === 'lost' ? `Level ${st.mission} explodiert` : `Level ${st.mission} läuft · Fehler ${st.mistakes}/${st.limit}`;
     })), 0);
     return `<h3 style="margin:20px 0 6px">Meine Spiele</h3><ul class="plist">` + list.map(g => `<li>
       <div style="flex:1"><b style="letter-spacing:2px">${esc(g.code)}</b><div class="hint" id="gi-${esc(g.code)}">…</div></div>
@@ -893,7 +936,7 @@ class App {
     const s = this.s, isHost = s.hostId === this.me, humans = s.players.length;
     const seg = (act, opts, cur) => `<div class="seg ${isHost ? '' : 'off'}">` +
       opts.map(([v, l]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-act="${act}" data-val="${v}">${l}</button>`).join('') + '</div>';
-    const total = Math.max(2, humans, s.settings.total), M = MISSIONS[s.settings.mission - 1];
+    const total = Math.max(2, humans, s.settings.total), M = Campaign.get(s.settings.mission), un = Math.min(Campaign.COUNT, s.unlocked || 1);
     this.root.innerHTML = `
       <div class="lobby">
         <div class="codebox">Beitrittscode<b class="code">${esc(s.code)}</b><button class="btn small" data-act="share">Code teilen</button></div>
@@ -902,13 +945,18 @@ class App {
           ${humans < total ? `<li class="hint">+ ${total - humans}× Computer</li>` : ''}</ul>
         <div class="setting">Spieler insgesamt (fehlende übernimmt der Computer)</div>
         ${seg('total', [[2, '2'], [3, '3'], [4, '4'], [5, '5']], total)}
-        <div class="setting">Mission: ${esc(M.name)}</div>
-        ${seg('mission', MISSIONS.map(m => [m.n, m.n]), s.settings.mission)}
-        <p class="hint">${M.blue < 12 ? `Nur blaue Drähte 1–${M.blue}. ` : 'Alle blauen Drähte 1–12. '}${M.yellow ? `${M.yellow} gelbe Drähte. ` : ''}${M.red ? `${M.red} rote Drähte (nicht schneiden!).` : ''}</p>
+        <div class="setting">Level (freigeschaltet bis ${un} von ${Campaign.COUNT})</div>
+        <div class="lvl ${isHost ? '' : 'off'}">
+          <button data-act="lvl" data-val="-10">−10</button><button data-act="lvl" data-val="-1">◀</button>
+          <div class="lvlbox"><b>Level ${M.n}</b><span>${esc(M.name)}</span></div>
+          <button data-act="lvl" data-val="1">▶</button><button data-act="lvl" data-val="10">+10</button>
+        </div>
+        <p class="hint">${esc(M.desc)}${M.red ? ' – rote Drähte nicht schneiden!' : ''}</p>
+        ${isHost && M.n < un ? '<button class="btn small" data-act="lvl" data-val="max">Zum höchsten Level</button>' : ''}
         <div class="setting">Computer-Mitspieler</div>
         ${seg('level', Object.entries(LEVELS), s.settings.level)}
-        ${isHost ? '<button class="btn primary" style="margin-top:14px" data-act="start">Mission starten</button>'
-                 : '<p class="hint" style="text-align:center">Warte, bis der Host die Mission startet …</p>'}
+        ${isHost ? '<button class="btn primary" style="margin-top:14px" data-act="start">Level starten</button>'
+                 : '<p class="hint" style="text-align:center">Warte, bis der Host das Level startet …</p>'}
         <button class="btn" style="margin-top:8px" data-act="leave">Verlassen</button>
       </div>`;
   }
@@ -963,11 +1011,11 @@ class App {
   renderGame() {
     const s = this.s, me = Math.max(0, this.myIdx()), n = s.players.length;
     const order = []; for (let k = 1; k < n; k++) order.push((me + k) % n);   // Mitspieler in Zugreihenfolge, ich ganz unten
-    const M = MISSIONS[s.mission - 1];
+    const M = Campaign.get(s.mission);
     const fuse = Array.from({ length: s.limit }, (_, i) => `<i class="${i < s.mistakes ? 'on' : ''}"></i>`).join('');
     this.root.innerHTML = `
       <div class="game">
-        <div class="top"><div class="round">Mission ${s.mission}: ${esc(M.name)}</div><button class="iconbtn" data-act="menu">☰</button></div>
+        <div class="top"><div class="round">Level ${s.mission}: ${esc(M.name)}</div><button class="iconbtn" data-act="menu">☰</button></div>
         <div class="fuse" title="Fehler">${fuse}</div>
         <div class="markers">${esc(this.markersText())}</div>
         ${this.stuck ? '<div class="banner"><span>Computer hängt? Der Host ist evtl. offline.</span><button class="btn small primary" data-act="takeover">Host übernehmen</button></div>' : ''}
@@ -982,14 +1030,15 @@ class App {
     const s = this.s, isHost = s.hostId === this.me;
     if (s.phase === 'won' || s.phase === 'lost') {
       const won = s.phase === 'won';
-      return `<div class="overlay"><div class="panel"><h2>${won ? '✅ Mission geschafft!' : '💥 Bombe explodiert'}</h2>
+      return `<div class="overlay"><div class="panel"><h2>${won ? '✅ Level geschafft!' : '💥 Bombe explodiert'}</h2>
         <p>${esc(s.msg)}</p><p class="hint">Fehlversuche: ${s.mistakes} von ${s.limit}</p>
+        ${won && s.mission < Campaign.COUNT ? `<p class="hint">Level ${Math.min(Campaign.COUNT, s.mission + 1)} ist freigeschaltet.</p>` : ''}${won && s.mission === Campaign.COUNT ? '<p class="hint">Alle 80 Level geschafft – Glückwunsch!</p>' : ''}
         <p class="hint">${(s.log || []).slice(-2).map(esc).join('<br>')}</p>
         <button class="btn" data-act="ranking">🏆 Bestenliste</button>
-        ${isHost ? `${won && s.mission < MISSIONS.length ? '<button class="btn primary" data-act="nextm">Nächste Mission</button>' : ''}
-          <button class="btn ${won ? '' : 'primary'}" data-act="again">Mission wiederholen</button>
+        ${isHost ? `${won && s.mission < Campaign.COUNT ? '<button class="btn primary" data-act="nextm">Nächstes Level</button>' : ''}
+          <button class="btn ${won ? '' : 'primary'}" data-act="again">Level wiederholen</button>
           <button class="btn" data-act="lobby">Zurück zur Lobby</button>`
-          : '<p class="hint" style="text-align:center">Der Host kann eine neue Mission starten.</p>'}
+          : '<p class="hint" style="text-align:center">Der Host kann ein neues Level starten.</p>'}
         <button class="btn" data-act="leave">Verlassen</button></div></div>`;
     }
     if (this.menu) {
