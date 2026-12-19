@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sudoku">
+<meta name="theme-color" content="#16202e">
+<title>Sudoku</title>
+<style>
+:root{--bg:#16202e;--bg2:#223249;--gold:#f4c542;--given:#ffffff;--mine:#7cc4ff;--bad:#ff6b6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+#app{height:var(--app-h,100dvh);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 8px);overflow:hidden}
+button{font:inherit;color:inherit}
+input{font:inherit;user-select:text;-webkit-user-select:text}
+
+/* ---------- Allgemeine Bausteine ---------- */
+.btn{display:block;width:100%;padding:13px;border-radius:12px;border:1px solid #ffffff40;background:#ffffff18;font-weight:600;font-size:16px}
+.btn.primary{background:var(--gold);color:#222;border-color:var(--gold)}
+.btn.small{display:inline-block;width:auto;padding:8px 14px;font-size:14px}
+input.field{width:100%;padding:13px;border-radius:12px;border:1px solid #ffffff40;background:#00000030;color:#fff;font-size:17px;margin:6px 0 12px}
+.hint{opacity:.65;font-size:13px;line-height:1.4}
+h1{margin:6px 0 0;font-size:34px;text-align:center}
+.sub{text-align:center;opacity:.7;margin:4px 0 20px}
+.back{display:inline-block;color:#fff;opacity:.7;text-decoration:none;font-size:14px;margin-bottom:4px}
+.home{max-width:460px;width:100%;margin:0 auto;overflow-y:auto}
+.levels{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px}
+.levels button{padding:16px 8px;border-radius:14px;border:1px solid #ffffff40;background:var(--bg2);font-weight:700;font-size:17px}
+.levels button small{display:block;font-weight:400;opacity:.65;font-size:12px;margin-top:3px}
+.resume{background:#f4c54222;border:1px solid var(--gold);border-radius:14px;padding:12px;margin:8px 0 14px}
+
+/* ---------- Spielansicht ---------- */
+.game{max-width:440px;width:100%;margin:0 auto;display:flex;flex-direction:column;flex:1;min-height:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.top .lv{font-weight:700;font-size:16px}
+.top .meta{font-size:12px;opacity:.7}
+.top .time{font-variant-numeric:tabular-nums;font-size:18px;font-weight:700}
+.iconbtn{width:40px;height:40px;border-radius:12px;border:1px solid #ffffff40;background:#ffffff18;font-size:18px}
+.gridwrap{position:relative;width:min(100%,calc(var(--app-h,100dvh) - 340px));margin:0 auto;aspect-ratio:1}
+.grid{display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);width:100%;height:100%;border:2px solid #fff;border-radius:6px;overflow:hidden;background:#fff3}
+.c{position:relative;border:0;padding:0;background:var(--bg);font-size:min(6.2vw,26px);font-weight:700;display:flex;align-items:center;justify-content:center;border-right:1px solid #ffffff30;border-bottom:1px solid #ffffff30}
+.c:nth-child(3n){border-right:2px solid #fff}
+.c:nth-child(9n){border-right:0}
+.c:nth-child(n+19):nth-child(-n+27),.c:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid #fff}
+.c.given{color:var(--given)}
+.c.mine{color:var(--mine);font-weight:600}
+.c.rel{background:#223249}
+.c.same{background:#35527a}
+.c.sel{background:#4a6ea3}
+.c.bad{color:var(--bad)}
+.c.bad.mine{background:#5a2330}
+.c.hintcell{background:#f4c54255;outline:2px solid var(--gold);outline-offset:-2px}
+.notes{position:absolute;inset:1px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:min(2.9vw,12px);font-weight:500;color:#cfe3ff;line-height:1}
+.notes i{font-style:normal;display:flex;align-items:center;justify-content:center}
+.notes i.hl{color:var(--gold);font-weight:800}
+.tools{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0 6px}
+.tool{padding:8px 0;border-radius:11px;border:1px solid #ffffff40;background:#ffffff14;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tool b{font-size:19px;font-weight:400}
+.tool.on{background:var(--gold);color:#222;border-color:var(--gold)}
+.pad{display:grid;grid-template-columns:repeat(9,1fr);gap:5px}
+.pad button{padding:10px 0 6px;border-radius:10px;border:1px solid #ffffff40;background:var(--bg2);font-size:min(7vw,28px);font-weight:700;display:flex;flex-direction:column;align-items:center;line-height:1}
+.pad button small{font-size:10px;font-weight:400;opacity:.6;margin-top:3px}
+.pad button.done{opacity:.25;pointer-events:none}
+.msg{text-align:center;min-height:18px;font-size:13px;color:var(--gold);margin:4px 0}
+.paused{position:absolute;inset:0;background:var(--bg2);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:20px;z-index:3}
+
+/* ---------- Overlays ---------- */
+.overlay{position:fixed;inset:0;background:#000000b8;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 14px);z-index:10}
+.panel{background:#1d2b40;border:1px solid #ffffff30;border-radius:16px;padding:16px;width:100%;max-width:480px;max-height:100%;overflow:auto}
+.panel h2{margin:0 0 10px;font-size:20px}
+.panel .btn{margin-top:10px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.seg button{flex:1 1 0;min-width:60px;padding:9px 0;border-radius:10px;border:1px solid #ffffff40;background:#ffffff10;font-weight:600;font-size:14px}
+.seg button.on{background:var(--gold);color:#222;border-color:var(--gold)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 4px;text-align:center;border-bottom:1px solid #ffffff20}
+th:first-child,td:first-child{text-align:left}
+.first td{color:var(--gold);font-weight:700}
+.opt{display:flex;justify-content:space-between;align-items:center;padding:8px 0;font-size:15px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:#000000d0;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90%;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<div id="rank"></div>
+
+<!-- =====================================================================
+     TEIL 1: SPIELLOGIK (ohne Oberfläche und ohne Firebase)
+     Klassen: Sudoku (Geometrie), Solver (Lösungen zählen), HumanSolver (Lösen mit Techniken),
+              Generator (Rätsel je Stufe), SudokuGame (Spielstand), Ranking
+     ===================================================================== -->
+<script>
+"use strict";
+
+const LEVELS = { easy: 'Leicht', medium: 'Mittel', hard: 'Schwer', expert: 'Experte' };
+const LEVEL_INFO = { easy: 'viele Zahlen vorgegeben', medium: 'wenig Zahlen, einfache Logik', hard: 'fortgeschrittene Techniken', expert: 'sehr wenig Zahlen' };
+
+/* ---------- Geometrie: Zeilen, Spalten, Blöcke (Felder 0-80, zeilenweise) ---------- */
+class Sudoku {
+  static row(i) { return Math.floor(i / 9); }
+  static col(i) { return i % 9; }
+  static box(i) { return Math.floor(Sudoku.row(i) / 3) * 3 + Math.floor(Sudoku.col(i) / 3); }
+  static bits(m) { let n = 0; while (m) { m &= m - 1; n++; } return n; }
+}
+// 27 Einheiten (9 Zeilen, 9 Spalten, 9 Blöcke) mit ihren Feldern, und je Feld die Mitspieler ("Peers")
+Sudoku.UNITS = (() => {
+  const u = [];
+  for (let r = 0; r < 9; r++) u.push(Array.from({ length: 9 }, (_, c) => r * 9 + c));
+  for (let c = 0; c < 9; c++) u.push(Array.from({ length: 9 }, (_, r) => r * 9 + c));
+  for (let b = 0; b < 9; b++) u.push(Array.from({ length: 9 }, (_, k) => (Math.floor(b / 3) * 3 + Math.floor(k / 3)) * 9 + (b % 3) * 3 + (k % 3)));
+  return u;
+})();
+Sudoku.PEERS = Array.from({ length: 81 }, (_, i) => {
+  const s = new Set();
+  [Sudoku.row(i), 9 + Sudoku.col(i), 18 + Sudoku.box(i)].forEach(u => Sudoku.UNITS[u].forEach(j => { if (j !== i) s.add(j); }));
+  return [...s];
+});
+
+/* ---------- Solver: Rückverfolgung (Backtracking), zählt Lösungen ---------- */
+class Solver {
+  // Zählt Lösungen (höchstens `limit`) und liefert die erste. random=true: zufällige Ziffernreihenfolge (zum Erzeugen).
+  static run(grid, limit = 2, random = false) {
+    const g = Int8Array.from(grid), row = new Int16Array(9), col = new Int16Array(9), box = new Int16Array(9);
+    for (let i = 0; i < 81; i++) if (g[i]) { const b = 1 << g[i]; row[Sudoku.row(i)] |= b; col[Sudoku.col(i)] |= b; box[Sudoku.box(i)] |= b; }
+    let count = 0, first = null;
+    const rec = () => {
+      let best = -1, bm = 0, bc = 10;
+      for (let i = 0; i < 81; i++) {
+        if (g[i]) continue;
+        const m = ~(row[Sudoku.row(i)] | col[Sudoku.col(i)] | box[Sudoku.box(i)]) & 0x3FE, n = Sudoku.bits(m);
+        if (n < bc) { bc = n; best = i; bm = m; if (n <= 1) break; }
+      }
+      if (best < 0) { count++; if (!first) first = Int8Array.from(g); return count >= limit; }
+      if (!bc) return false;
+      const digits = [];
+      for (let d = 1; d <= 9; d++) if (bm & (1 << d)) digits.push(d);
+      if (random) for (let k = digits.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [digits[k], digits[j]] = [digits[j], digits[k]]; }
+      const r = Sudoku.row(best), c = Sudoku.col(best), b = Sudoku.box(best);
+      for (const d of digits) {
+        const bit = 1 << d;
+        g[best] = d; row[r] |= bit; col[c] |= bit; box[b] |= bit;
+        if (rec()) return true;
+        g[best] = 0; row[r] &= ~bit; col[c] &= ~bit; box[b] &= ~bit;
+      }
+      return false;
+    };
+    rec();
+    return { count, solution: first };
+  }
+  static randomSolution() { return Solver.run(new Int8Array(81), 1, true).solution; }
+}
+
+/* ---------- Löser mit menschlichen Techniken (zur Einstufung und für Hinweise) ----------
+   Stufe 1: einzig mögliche Zahl im Feld (Naked Single) und einziger möglicher Platz in einer Einheit (Hidden Single).
+   Stufe 2: zusätzlich Paare (nackt/versteckt) und Block-Zeile-Techniken (Pointing/Claiming). */
+class HumanSolver {
+  constructor(grid) {
+    this.g = Int8Array.from(grid);
+    this.cand = new Int16Array(81);
+    for (let i = 0; i < 81; i++) if (!this.g[i]) {
+      let m = 0x3FE;
+      Sudoku.PEERS[i].forEach(j => { if (this.g[j]) m &= ~(1 << this.g[j]); });
+      this.cand[i] = m;
+    }
+  }
+  place(i, d) {
+    this.g[i] = d; this.cand[i] = 0;
+    Sudoku.PEERS[i].forEach(j => { this.cand[j] &= ~(1 << d); });
+  }
+  solved() { return this.g.every(v => v); }
+  stuck() { for (let i = 0; i < 81; i++) if (!this.g[i] && !this.cand[i]) return true; return false; }
+  // Nächster Einzelschritt (ohne ihn auszuführen): { kind, cell, digit, unit }
+  findSingle() {
+    for (let i = 0; i < 81; i++) if (!this.g[i] && Sudoku.bits(this.cand[i]) === 1) return { kind: 'naked', cell: i, digit: Math.log2(this.cand[i]) };
+    for (let u = 0; u < 27; u++) for (let d = 1; d <= 9; d++) {
+      let cell = -1, n = 0;
+      for (const i of Sudoku.UNITS[u]) if (this.cand[i] & (1 << d)) { cell = i; n++; }
+      if (n === 1) return { kind: 'hidden', cell, digit: d, unit: u };
+    }
+    return null;
+  }
+  // Fortgeschrittene Technik: entfernt Kandidaten, liefert true bei Änderung
+  advanced() {
+    const c = this.cand;
+    for (let u = 0; u < 27; u++) {
+      const cells = Sudoku.UNITS[u].filter(i => !this.g[i]);
+      // Nackte Paare
+      for (let a = 0; a < cells.length; a++) for (let b = a + 1; b < cells.length; b++) {
+        if (Sudoku.bits(c[cells[a]]) === 2 && c[cells[a]] === c[cells[b]]) {
+          let ch = false;
+          cells.forEach(i => { if (i !== cells[a] && i !== cells[b] && (c[i] & c[cells[a]])) { c[i] &= ~c[cells[a]]; ch = true; } });
+          if (ch) return true;
+        }
+      }
+      // Versteckte Paare
+      for (let d1 = 1; d1 <= 9; d1++) for (let d2 = d1 + 1; d2 <= 9; d2++) {
+        const p1 = cells.filter(i => c[i] & (1 << d1)), p2 = cells.filter(i => c[i] & (1 << d2));
+        if (p1.length === 2 && p2.length === 2 && p1[0] === p2[0] && p1[1] === p2[1]) {
+          const keep = (1 << d1) | (1 << d2);
+          let ch = false;
+          p1.forEach(i => { if (c[i] & ~keep) { c[i] &= keep; ch = true; } });
+          if (ch) return true;
+        }
+      }
+    }
+    // Pointing: Kandidaten eines Blocks liegen in einer Zeile/Spalte -> aus dem Rest der Zeile/Spalte entfernen
+    for (let b = 0; b < 9; b++) for (let d = 1; d <= 9; d++) {
+      const cells = Sudoku.UNITS[18 + b].filter(i => c[i] & (1 << d));
+      if (cells.length < 2) continue;
+      for (const [off, f] of [[0, Sudoku.row], [9, Sudoku.col]]) {
+        if (cells.every(i => f(i) === f(cells[0]))) {
+          let ch = false;
+          Sudoku.UNITS[off + f(cells[0])].forEach(i => { if (Sudoku.box(i) !== b && (c[i] & (1 << d))) { c[i] &= ~(1 << d); ch = true; } });
+          if (ch) return true;
+        }
+      }
+    }
+    // Claiming: Kandidaten einer Zeile/Spalte liegen in einem Block -> aus dem Rest des Blocks entfernen
+    for (let u = 0; u < 18; u++) for (let d = 1; d <= 9; d++) {
+      const cells = Sudoku.UNITS[u].filter(i => c[i] & (1 << d));
+      if (cells.length < 2 || !cells.every(i => Sudoku.box(i) === Sudoku.box(cells[0]))) continue;
+      let ch = false;
+      Sudoku.UNITS[18 + Sudoku.box(cells[0])].forEach(i => { if (!cells.includes(i) && (c[i] & (1 << d))) { c[i] &= ~(1 << d); ch = true; } });
+      if (ch) return true;
+    }
+    return false;
+  }
+  // Löst mit den Techniken bis maxLevel (1 = Einzelschritte, 2 = zusätzlich Paare und Block-Techniken)
+  run(maxLevel) {
+    for (let guard = 0; guard < 500; guard++) {
+      if (this.solved()) return true;
+      if (this.stuck()) return false;
+      const s = this.findSingle();
+      if (s) { this.place(s.cell, s.digit); continue; }
+      if (maxLevel >= 2 && this.advanced()) continue;
+      return false;
+    }
+    return false;
+  }
+}
+
+/* ---------- Rätsel-Generator ----------
+   Zuerst eine vollständige Lösung, dann werden Zahlen (paarweise punktsymmetrisch) entfernt, solange die Stufe passt:
+   Leicht/Mittel: lösbar mit Einzelschritten. Schwer: braucht Paare/Block-Techniken. Experte: eindeutig, aber noch schwerer. */
+class Generator {
+  static get CONFIG() {
+    return {
+      easy:   { check: 1, stopAt: () => 38 + Math.floor(Math.random() * 5) },   // 38-42 Vorgaben
+      medium: { check: 1, stopAt: () => 30 + Math.floor(Math.random() * 4) },   // 30-33
+      hard:   { check: 2, stopAt: () => 24 },
+      expert: { check: 0, stopAt: () => 17 }
+    };
+  }
+  // Prüft, ob das Rätsel noch zur Stufe passt (und eindeutig lösbar ist)
+  static valid(p, check) {
+    if (check === 0) return Solver.run(p, 2).count === 1;
+    return new HumanSolver(p).run(check);
+  }
+  // Stimmt die Schwierigkeit des fertigen Rätsels?
+  static grade(p, level) {
+    if (level === 'easy' || level === 'medium') return new HumanSolver(p).run(1);
+    if (level === 'hard') return !new HumanSolver(p).run(1) && new HumanSolver(p).run(2);
+    return !new HumanSolver(p).run(2) && Solver.run(p, 2).count === 1;
+  }
+  static generate(level) {
+    const cfg = Generator.CONFIG[level];
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const sol = Solver.randomSolution(), p = Int8Array.from(sol);
+      const order = Array.from({ length: 41 }, (_, i) => i).sort(() => Math.random() - 0.5);
+      const stop = cfg.stopAt();
+      let clues = 81;
+      for (const i of order) {
+        if (clues <= stop) break;
+        const j = 80 - i, a = p[i], b = p[j];
+        p[i] = 0; p[j] = 0;
+        if (Generator.valid(p, cfg.check)) { clues -= i === j ? 1 : 2; }
+        else { p[i] = a; p[j] = b; }
+        if (level === 'hard' && clues <= 34 && !new HumanSolver(p).run(1)) break;   // schwer genug: nicht mehr nur Einzelschritte
+      }
+      if (Generator.grade(p, level)) return { puzzle: p, solution: sol, clues };
+    }
+    throw new Error('Rätsel konnte nicht erzeugt werden.');
+  }
+}
+
+/* ---------- Spielstand ----------
+   given: Vorgaben, sol: Lösung, vals: aktuelle Zahlen (Vorgaben + Eingaben), notes: Notizen als Bitmasken */
+class SudokuGame {
+  constructor(d) {
+    this.level = d.level; this.given = Int8Array.from(d.given); this.sol = Int8Array.from(d.sol);
+    this.vals = Int8Array.from(d.vals); this.notes = Int16Array.from(d.notes);
+    this.secs = d.secs || 0; this.hints = d.hints || 0; this.mistakes = d.mistakes || 0;
+    this.startedAt = d.startedAt || Date.now(); this.undoStack = d.undoStack || [];
+    this.done = !!d.done;
+  }
+  static fresh(level, puzzle, sol) {
+    return new SudokuGame({ level, given: puzzle, sol, vals: puzzle, notes: new Int16Array(81) });
+  }
+  toJSON() {
+    return { level: this.level, given: [...this.given], sol: [...this.sol], vals: [...this.vals], notes: [...this.notes], secs: this.secs,
+      hints: this.hints, mistakes: this.mistakes, startedAt: this.startedAt, undoStack: this.undoStack.slice(-100), done: this.done };
+  }
+  isGiven(i) { return this.given[i] !== 0; }
+  push(i) { this.undoStack.push({ i, v: this.vals[i], n: this.notes[i], peers: Sudoku.PEERS[i].filter(j => this.notes[j]).map(j => [j, this.notes[j]]) }); }
+  // Zahl setzen (nochmal dieselbe Zahl = löschen). Rückgabe: true, wenn die Eingabe falsch war.
+  setValue(i, d) {
+    if (this.isGiven(i) || this.done) return false;
+    this.push(i);
+    if (this.vals[i] === d) { this.vals[i] = 0; return false; }
+    this.vals[i] = d; this.notes[i] = 0;
+    Sudoku.PEERS[i].forEach(j => { this.notes[j] &= ~(1 << d); });         // Notizen der Mitspieler bereinigen
+    const wrong = d !== this.sol[i];
+    if (wrong) this.mistakes++;
+    if (this.vals.every((v, k) => v === this.sol[k])) this.done = true;
+    return wrong;
+  }
+  toggleNote(i, d) {
+    if (this.isGiven(i) || this.vals[i] || this.done) return;
+    this.push(i); this.notes[i] ^= (1 << d);
+  }
+  erase(i) {
+    if (this.isGiven(i) || this.done || (!this.vals[i] && !this.notes[i])) return;
+    this.push(i); this.vals[i] = 0; this.notes[i] = 0;
+  }
+  undo() {
+    const u = this.undoStack.pop();
+    if (!u) return false;
+    this.vals[u.i] = u.v; this.notes[u.i] = u.n;
+    u.peers.forEach(([j, n]) => { this.notes[j] = n; });
+    return true;
+  }
+  // Alle Notizen automatisch aus den aktuellen Zahlen berechnen
+  autoNotes() {
+    const h = new HumanSolver(this.vals);
+    for (let i = 0; i < 81; i++) this.notes[i] = this.vals[i] ? 0 : h.cand[i];
+  }
+  // Felder, deren Zahl mit einem Mitspieler kollidiert
+  conflicts() {
+    const bad = new Set();
+    for (let i = 0; i < 81; i++) if (this.vals[i]) Sudoku.PEERS[i].forEach(j => { if (this.vals[j] === this.vals[i]) { bad.add(i); bad.add(j); } });
+    return bad;
+  }
+  // Wie oft ist jede Zahl schon gesetzt (richtig oder falsch)?
+  counts() { const c = Array(10).fill(0); this.vals.forEach(v => { if (v) c[v]++; }); return c; }
+  // Hinweis: nächster logischer Schritt (nur auf Basis korrekter Zahlen) oder, falls keiner nötig/möglich, ein leeres Feld aus der Lösung
+  hint() {
+    const clean = this.vals.map((v, i) => v === this.sol[i] ? v : 0);
+    const s = new HumanSolver(clean).findSingle();
+    if (s) {
+      const where = s.unit >= 18 ? 'diesem Block' : s.unit >= 9 ? 'dieser Spalte' : 'dieser Zeile';
+      const text = s.kind === 'naked' ? `Hier passt nur noch die ${s.digit}.` : `Die ${s.digit} kann in ${where} nur hier stehen.`;
+      return { cell: s.cell, digit: s.digit, text };
+    }
+    const empty = [...this.vals.keys()].filter(i => this.vals[i] !== this.sol[i]);
+    if (!empty.length) return null;
+    const i = empty[0];
+    return { cell: i, digit: this.sol[i], text: `Hier gehört die ${this.sol[i]} hin.` };
+  }
+}
+
+/* ---------- Bestenliste ----------
+   Wertung = Zeit + 30 s je Hinweis (weniger ist besser) */
+class Ranking {
+  static get MAX() { return 500; }
+  static score(e) { return e.secs + 30 * e.hints; }
+  static entryFrom(g, name) {
+    return { id: `${name.toLowerCase()}-${g.startedAt}`, date: Date.now(), name, level: g.level, secs: g.secs, hints: g.hints, mistakes: g.mistakes };
+  }
+  static add(list, entry) {
+    if (list.some(e => e.id === entry.id)) return false;
+    list.unshift(entry);
+    if (list.length > Ranking.MAX) {                          // behalte die besten Einträge
+      list.sort((a, b) => Ranking.score(a) - Ranking.score(b));
+      list.length = Ranking.MAX;
+    }
+    return true;
+  }
+  // Beste Ergebnisse einer Stufe
+  static top(list, level, n = 15) {
+    return list.filter(e => e.level === level).sort((a, b) => Ranking.score(a) - Ranking.score(b)).slice(0, n);
+  }
+}
+</script>
+
+<!-- =====================================================================
+     TEIL 2: SPEICHER (Firebase / lokaler Testmodus) UND OBERFLÄCHE
+     ===================================================================== -->
+<script type="module">
+/* FIREBASE-KONFIGURATION (dasselbe Projekt wie bei den anderen Spielen) – wird nur für die gemeinsame Bestenliste genutzt.
+   Solange apiKey mit "DEIN" beginnt oder die Verbindung fehlt, läuft alles offline (Bestenliste dann nur auf diesem Gerät). */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD9TxuIc5MH_uCiDbFJPOKAFd8X-94fJis",
+  authDomain: "games-9132a.firebaseapp.com",
+  projectId: "games-9132a",
+  storageBucket: "games-9132a.firebasestorage.app",
+  messagingSenderId: "228369879520",
+  appId: "1:228369879520:web:a086494f28510315ff9b85"
+};
+/* Gleiche Firestore-Sammlung wie die anderen Spiele (die vorhandene Regel genügt). Bestenliste: "_bestenliste_sudoku". */
+const COLLECTION = 'wizard_games';
+const RANK_DOC = '_bestenliste_sudoku';
+const USE_FIREBASE = !FIREBASE_CONFIG.apiKey.startsWith('DEIN');
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clean = o => JSON.parse(JSON.stringify(o));
+const fmtTime = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/* ---------- Speicher für die Bestenliste ---------- */
+class FirebaseStore {
+  constructor(cfg) { this.cfg = cfg; }
+  async init() {
+    const [appM, fsM, authM] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js'), import(SDK + 'firebase-auth.js')]);
+    this.fs = fsM;
+    const app = appM.initializeApp(this.cfg);
+    this.db = fsM.getFirestore(app);
+    await authM.signInAnonymously(authM.getAuth(app));
+  }
+  ref() { return this.fs.doc(this.db, COLLECTION, RANK_DOC); }
+  async loadResults() {
+    const d = await this.fs.getDoc(this.ref());
+    return d.exists() ? (d.data().entries || []) : [];
+  }
+  async recordResult(entry) {
+    await this.fs.runTransaction(this.db, async tx => {
+      const snap = await tx.get(this.ref());
+      const entries = snap.exists() ? (snap.data().entries || []) : [];
+      if (Ranking.add(entries, entry)) tx.set(this.ref(), clean({ entries }));       // doppelte Meldungen werden ignoriert
+    });
+  }
+}
+class LocalStore {
+  async init() {}
+  async loadResults() { return JSON.parse(localStorage.getItem('sudoku.local._ranking') || '[]'); }
+  async recordResult(entry) {
+    const list = await this.loadResults();
+    if (Ranking.add(list, entry)) localStorage.setItem('sudoku.local._ranking', JSON.stringify(list));
+  }
+}
+
+/* ---------- Oberfläche ---------- */
+class App {
+  constructor() {
+    this.root = document.getElementById('app');
+    this.store = USE_FIREBASE ? new FirebaseStore(FIREBASE_CONFIG) : new LocalStore();
+    this.online = false;
+    this.name = localStorage.getItem('sudoku.name') || localStorage.getItem('wizard.name') || '';
+    this.settings = Object.assign({ showErrors: true }, this.load('sudoku.settings'));
+    this.game = null; this.sel = -1; this.notesMode = false; this.paused = false; this.hintCell = -1; this.msg = '';
+    this.timer = null; this.busy = false; this.menu = false;
+    this.root.addEventListener('click', e => this.onClick(e));
+    document.getElementById('rank').addEventListener('click', e => this.onClick(e));
+    document.addEventListener('keydown', e => this.onKey(e));
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.game.done) this.pause(); });
+    window.addEventListener('pagehide', () => this.save());
+  }
+  load(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  async boot() {
+    const saved = this.load('sudoku.game');
+    this.saved = saved && !saved.done ? saved : null;
+    this.renderHome();
+    try { await this.store.init(); this.online = true; this.flushPending(); } catch (e) { console.warn('Bestenliste offline', e); }
+  }
+
+  /* ----- Spielstand sichern / laden ----- */
+  save() { if (this.game) try { localStorage.setItem('sudoku.game', JSON.stringify(this.game)); } catch (e) {} }
+  startTimer() {
+    clearInterval(this.timer);
+    this.timer = setInterval(() => {
+      if (!this.game || this.paused || this.game.done) return;
+      this.game.secs++;
+      const t = document.getElementById('time'); if (t) t.textContent = fmtTime(this.game.secs);
+      if (this.game.secs % 5 === 0) this.save();
+    }, 1000);
+  }
+  pause() { if (!this.paused) { this.paused = true; this.save(); this.render(); } }
+
+  /* ----- Neues Rätsel ----- */
+  async do_new(level) {
+    if (this.busy) return;
+    this.busy = true; this.root.innerHTML = '<div class="home"><h1>Sudoku</h1><p class="sub">Rätsel wird erstellt …</p></div>';
+    await new Promise(r => setTimeout(r, 30));                       // Anzeige zuerst zeichnen lassen
+    try {
+      const t = Generator.generate(level);
+      this.game = SudokuGame.fresh(level, t.puzzle, t.solution);
+      this.sel = -1; this.paused = false; this.notesMode = false; this.hintCell = -1; this.msg = ''; this.menu = false;
+      this.save(); this.startTimer(); this.render();
+    } catch (e) { this.toast(e.message); this.renderHome(); }
+    this.busy = false;
+  }
+  do_resume() {
+    this.game = new SudokuGame(this.saved);
+    this.sel = -1; this.paused = true; this.notesMode = false; this.hintCell = -1; this.msg = ''; this.menu = false;
+    this.startTimer(); this.render();
+  }
+
+  /* ----- Eingaben ----- */
+  onClick(e) {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    const fn = this['do_' + el.dataset.act];
+    if (fn) fn.call(this, el.dataset.val, el);
+  }
+  onKey(e) {
+    if (!this.game || this.paused || this.game.done || document.activeElement.tagName === 'INPUT') return;
+    if (e.key >= '1' && e.key <= '9') this.do_num(e.key);
+    else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') this.do_erase();
+    else if (e.key === 'n' || e.key === 'N') this.do_notes();
+    else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) this.do_undo();
+    else if (e.key.startsWith('Arrow') && this.sel >= 0) {
+      const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -9, ArrowDown: 9 }[e.key], r = Sudoku.row(this.sel), c = Sudoku.col(this.sel);
+      if ((e.key === 'ArrowLeft' && c > 0) || (e.key === 'ArrowRight' && c < 8) || (e.key === 'ArrowUp' && r > 0) || (e.key === 'ArrowDown' && r < 8)) { this.sel += d; this.render(); }
+    } else return;
+    e.preventDefault();
+  }
+  do_cell(v) { this.sel = parseInt(v, 10); this.hintCell = -1; this.msg = ''; this.render(); }
+  do_notes() { this.notesMode = !this.notesMode; this.render(); }
+  do_num(d) {
+    const g = this.game; d = parseInt(d, 10);
+    if (!g || this.paused || g.done) return;
+    if (this.sel < 0) { this.msg = 'Wähle zuerst ein Feld.'; this.render(); return; }
+    if (g.isGiven(this.sel)) { this.msg = 'Vorgegebene Zahlen lassen sich nicht ändern.'; this.render(); return; }
+    this.hintCell = -1; this.msg = '';
+    if (this.notesMode) g.toggleNote(this.sel, d);
+    else { const wrong = g.setValue(this.sel, d); if (wrong && this.settings.showErrors) this.msg = 'Das passt leider nicht.'; }
+    this.save(); this.render();
+    if (g.done) this.win();
+  }
+  do_erase() { if (this.game && !this.paused && this.sel >= 0) { this.game.erase(this.sel); this.hintCell = -1; this.save(); this.render(); } }
+  do_undo() { if (this.game && !this.paused && this.game.undo()) { this.hintCell = -1; this.msg = ''; this.save(); this.render(); } }
+  do_autonotes() { if (this.game && !this.paused) { this.game.autoNotes(); this.menu = false; this.save(); this.render(); } }
+  // Hinweis: erst Feld markieren und erklären, beim zweiten Mal die Zahl einsetzen
+  do_hint() {
+    const g = this.game;
+    if (!g || this.paused || g.done) return;
+    const h = g.hint(); if (!h) return;
+    if (this.hintCell === h.cell) {
+      g.setValue(h.cell, h.digit); this.sel = h.cell; this.hintCell = -1; this.msg = '';
+      this.save(); this.render();
+      if (g.done) this.win();
+      return;
+    }
+    g.hints++; this.hintCell = h.cell; this.sel = h.cell;
+    this.msg = h.text + ' (nochmal tippen = einsetzen)';
+    this.save(); this.render();
+  }
+  do_pause() { this.pause(); }
+  do_play() { this.paused = false; this.render(); }
+  do_menu() { this.menu = true; this.render(); }
+  do_close() { this.menu = false; this.render(); }
+  do_errors() { this.settings.showErrors = !this.settings.showErrors; localStorage.setItem('sudoku.settings', JSON.stringify(this.settings)); this.render(); }
+  do_home() {
+    this.save(); clearInterval(this.timer);
+    const g = this.game; this.saved = g && !g.done ? JSON.parse(JSON.stringify(g)) : null;
+    this.game = null; this.menu = false; this.renderHome();
+  }
+  do_again() { const l = this.game.level; this.game = null; this.do_new(l); }
+  toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  /* ----- Gewonnen: Ergebnis speichern ----- */
+  async win() {
+    const g = this.game;
+    this.save(); clearInterval(this.timer);
+    try { localStorage.removeItem('sudoku.game'); } catch (e) {}
+    this.saved = null;
+    if (this.name) this.submit(Ranking.entryFrom(g, this.name));
+  }
+  async submit(entry) {
+    try { await this.store.recordResult(entry); }
+    catch (e) {                                                 // offline: später erneut senden
+      const p = this.load('sudoku.pending') || []; p.push(entry);
+      localStorage.setItem('sudoku.pending', JSON.stringify(p.slice(-20)));
+    }
+  }
+  async flushPending() {
+    const p = this.load('sudoku.pending') || [];
+    if (!p.length) return;
+    localStorage.removeItem('sudoku.pending');
+    for (const e of p) await this.submit(e);
+  }
+
+  /* ----- Bestenliste ----- */
+  async do_ranking(lv) {
+    this.rankLevel = LEVELS[lv] ? lv : (this.game ? this.game.level : 'easy');
+    if (!this.rankList) this.rankList = null;
+    this.showRank();
+    try { this.rankList = await this.store.loadResults(); } catch (e) { this.rankList = []; this.toast('Bestenliste nicht erreichbar.'); }
+    this.showRank();
+  }
+  do_rlevel(v) { this.rankLevel = v; this.showRank(); }
+  do_rclose() { document.getElementById('rank').innerHTML = ''; }
+  showRank() {
+    const list = this.rankList, me = (this.name || '').toLowerCase();
+    let body;
+    if (!list) body = '<p class="hint">Lade …</p>';
+    else {
+      const rows = Ranking.top(list, this.rankLevel);
+      body = !rows.length ? '<p class="hint">Noch keine Ergebnisse in dieser Stufe.</p>' :
+        `<table><tr><th>Name</th><th>Zeit</th><th>Tipps</th><th>Fehler</th></tr>${rows.map((e, i) => `<tr class="${e.name.toLowerCase() === me ? 'first' : ''}">
+          <td>${i + 1}. ${esc(e.name)}</td><td>${fmtTime(e.secs)}</td><td>${e.hints}</td><td>${e.mistakes}</td></tr>`).join('')}</table>
+         <p class="hint">Gewertet wird Zeit + 30 s je Hinweis.</p>`;
+    }
+    document.getElementById('rank').innerHTML = `<div class="overlay"><div class="panel"><h2>🏆 Bestenliste Sudoku</h2>
+      <div class="seg">${Object.entries(LEVELS).map(([k, l]) => `<button class="${this.rankLevel === k ? 'on' : ''}" data-act="rlevel" data-val="${k}">${l}</button>`).join('')}</div>
+      ${body}<button class="btn primary" data-act="rclose">Schließen</button></div></div>`;
+  }
+
+  /* ----- Rendering ----- */
+  render() { if (this.game) this.renderGame(); else this.renderHome(); }
+  renderHome() {
+    const s = this.saved;
+    this.root.innerHTML = `
+      <div class="home">
+        <a class="back" href="./">← Alle Spiele</a>
+        <h1>Sudoku</h1>
+        <p class="sub">Zahlenrätsel – jede Zahl 1–9 je Zeile, Spalte und Block genau einmal</p>
+        ${s ? `<div class="resume"><b>Angefangenes Rätsel</b> <span class="hint">· ${LEVELS[s.level]} · ${fmtTime(s.secs)}</span>
+          <button class="btn primary" style="margin-top:8px" data-act="resume">Fortsetzen</button></div>` : ''}
+        <label>Dein Name (für die Bestenliste)</label>
+        <input id="name" class="field" maxlength="14" placeholder="Name" value="${esc(this.name)}">
+        <div class="hint" style="margin-bottom:6px">Neues Rätsel:</div>
+        <div class="levels">${Object.entries(LEVELS).map(([k, l]) => `<button data-act="new" data-val="${k}">${l}<small>${LEVEL_INFO[k]}</small></button>`).join('')}</div>
+        <button class="btn" data-act="ranking" data-val="easy">🏆 Bestenliste</button>
+        ${USE_FIREBASE ? '' : '<p class="hint" style="color:#ffb74d">Testmodus: Bestenliste nur auf diesem Gerät.</p>'}
+      </div>`;
+    document.getElementById('name').addEventListener('input', e => {
+      this.name = e.target.value.trim().slice(0, 14);
+      localStorage.setItem('sudoku.name', this.name); localStorage.setItem('wizard.name', this.name);
+    });
+  }
+  cellHtml(i, g, bad, selVal) {
+    const v = g.vals[i], sel = i === this.sel;
+    const cls = ['c'];
+    if (v) cls.push(g.isGiven(i) ? 'given' : 'mine');
+    if (sel) cls.push('sel');
+    else if (this.sel >= 0 && Sudoku.PEERS[this.sel].includes(i)) cls.push('rel');
+    if (!sel && selVal && v === selVal) cls.push('same');
+    if (bad.has(i) || (this.settings.showErrors && v && !g.isGiven(i) && v !== g.sol[i])) cls.push('bad');
+    if (i === this.hintCell) cls.push('hintcell');
+    let inner = v ? v : '';
+    if (!v && g.notes[i]) {
+      inner = '<span class="notes">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<i class="${selVal === d ? 'hl' : ''}">${g.notes[i] & (1 << d) ? d : ''}</i>`).join('') + '</span>';
+    }
+    return `<button class="${cls.join(' ')}" data-act="cell" data-val="${i}">${inner}</button>`;
+  }
+  renderGame() {
+    const g = this.game, bad = g.conflicts(), selVal = this.sel >= 0 ? g.vals[this.sel] : 0, counts = g.counts();
+    const grid = [...Array(81).keys()].map(i => this.cellHtml(i, g, bad, selVal)).join('');
+    this.root.innerHTML = `
+      <div class="game">
+        <div class="top">
+          <div><div class="lv">${LEVELS[g.level]}</div><div class="meta">Fehler ${g.mistakes} · Tipps ${g.hints}</div></div>
+          <div class="time" id="time">${fmtTime(g.secs)}</div>
+          <div style="display:flex;gap:6px"><button class="iconbtn" data-act="pause">⏸</button><button class="iconbtn" data-act="menu">☰</button></div>
+        </div>
+        <div class="gridwrap"><div class="grid">${grid}</div>${this.paused && !g.done ? '<div class="paused">⏸ Pausiert<button class="btn primary small" data-act="play">Weiter</button></div>' : ''}</div>
+        <div class="msg">${esc(this.msg)}</div>
+        <div class="tools">
+          <button class="tool" data-act="undo"><b>↶</b>Zurück</button>
+          <button class="tool" data-act="erase"><b>⌫</b>Löschen</button>
+          <button class="tool ${this.notesMode ? 'on' : ''}" data-act="notes"><b>✎</b>Notizen</button>
+          <button class="tool" data-act="hint"><b>💡</b>Hinweis</button>
+          <button class="tool" data-act="menu"><b>⋯</b>Mehr</button>
+        </div>
+        <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button class="${counts[d] >= 9 ? 'done' : ''}" data-act="num" data-val="${d}">${d}<small>${9 - counts[d] > 0 ? 9 - counts[d] : ''}</small></button>`).join('')}</div>
+        ${this.overlayHtml()}
+      </div>`;
+  }
+  overlayHtml() {
+    const g = this.game;
+    if (g.done) {
+      return `<div class="overlay"><div class="panel"><h2>🎉 Geschafft!</h2>
+        <table><tr><td>Stufe</td><td><b>${LEVELS[g.level]}</b></td></tr><tr><td>Zeit</td><td><b>${fmtTime(g.secs)}</b></td></tr>
+        <tr><td>Hinweise</td><td>${g.hints}</td></tr><tr><td>Fehler</td><td>${g.mistakes}</td></tr></table>
+        ${this.name ? '' : '<p class="hint">Trage auf der Startseite deinen Namen ein, um in die Bestenliste zu kommen.</p>'}
+        <button class="btn" data-act="ranking" data-val="${g.level}">🏆 Bestenliste</button>
+        <button class="btn primary" data-act="again">Neues Rätsel (${LEVELS[g.level]})</button>
+        <button class="btn" data-act="home">Zur Startseite</button></div></div>`;
+    }
+    if (this.menu) {
+      return `<div class="overlay"><div class="panel"><h2>Menü</h2>
+        <div class="opt"><span>Fehler sofort anzeigen</span><button class="btn small ${this.settings.showErrors ? 'primary' : ''}" data-act="errors">${this.settings.showErrors ? 'An' : 'Aus'}</button></div>
+        <button class="btn" data-act="autonotes">Alle Notizen automatisch ausfüllen</button>
+        <button class="btn" data-act="ranking" data-val="${g.level}">🏆 Bestenliste</button>
+        <button class="btn" data-act="home">Zur Startseite (Spiel bleibt gespeichert)</button>
+        <button class="btn primary" data-act="close">Schließen</button></div></div>`;
+    }
+    return '';
+  }
+}
+
+/* ---------- Start ---------- */
+const fitHeight = () => document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
+fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', fitHeight);
+window.app = new App();
+window.app.boot();
+</script>
+</body>
+</html>
